@@ -1,0 +1,96 @@
+{
+  "model": {
+    "id": "gadaseg-t10-r800",
+    "file": "models/gadaseg-t10-r800.onnx",
+    "sha256": "69bd6bb5e321d0820e2a83bb9ff476c3923d505dd31a60618e006103c1872dbc",
+    "base": "YOLO11n-seg（Ultralytics，AGPL-3.0）",
+    "config": "800 输入 + GhostNetV3 式重参数化（R），部署时合并",
+    "seed": 42,
+    "protocol": "five-ten-v3.8",
+    "opset": 17,
+    "params": 2836518,
+    "gflops": 9.6,
+    "classes": [
+      "crack",
+      "exposed bar",
+      "fall-block",
+      "mark",
+      "pipe",
+      "repair",
+      "seam",
+      "stains",
+      "steel-joint",
+      "water stain"
+    ]
+  },
+  "scope": "T10 valid 247 张；按数据集发布划分；test 集未评价（test_evaluated=false）。实验室验证集口径，非现场验收。",
+  "accuracy_onnx_s42": {
+    "mask_AP50": 88.8,
+    "mask_AP50_95": 62.85,
+    "weak_mask_AP50_95_M1": 48.47,
+    "box_AP50_95": 71.23,
+    "per_class_mask_AP50_95": {
+      "crack": 40.46,
+      "exposed bar": 44.93,
+      "fall-block": 89.55,
+      "mark": 43.69,
+      "pipe": 87.74,
+      "repair": 66.03,
+      "seam": 45.35,
+      "stains": 56.78,
+      "steel-joint": 91.39,
+      "water stain": 62.6
+    }
+  },
+  "accuracy_onnx_3seed": {
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "mask_AP50_each": [
+      88.8,
+      89.85,
+      87.94
+    ],
+    "mask_AP50_mean": 88.86,
+    "note": "3 seed 的 ONNX 评价；训练记录中 PyTorch 口径 3 seed 均值为 88.86（87.94—89.86）"
+  },
+  "onnx_vs_pytorch_s42": {
+    "mask_AP50": [
+      88.78,
+      88.8
+    ],
+    "mask_AP50_95": [
+      62.82,
+      62.85
+    ]
+  },
+  "latency": {
+    "device": "NVIDIA GeForce RTX 4090",
+    "runtime": "onnxruntime CUDA EP",
+    "batch": 1,
+    "imgsz": 800,
+    "images": 247,
+    "warmup_excluded": 10,
+    "P50_ms": {
+      "preprocess": 2.94,
+      "inference": 2.66,
+      "postprocess": 1.15,
+      "segment_sum": 6.76,
+      "wall_total": 8.76
+    },
+    "note": "6.76ms 为分段和（预处理+前向+后处理）；端到端墙钟 P50 为 wall_total。CPU/浏览器延迟未实测。"
+  },
+  "eval_params": {
+    "conf": 0.001,
+    "iou": 0.7,
+    "max_det": 300,
+    "note": "评价口径；展示工作点 conf=0.25、retina_masks=True"
+  },
+  "sources": [
+    "ICT 项目 var/training-results/five-ten-v38end-20261127/deploy-r800/R-s4{2,3,4}-800-onnx.json",
+    "同目录 R-s42-800-timing-onnx.json",
+    "ICT docs/development/GadaSeg报告数据呈现方案-2026-11-26.md 第11节（参数量、GFLOPs、3 seed 均值）"
+  ]
+}
