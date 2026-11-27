@@ -17,6 +17,22 @@
 - 权重 SHA-256：`69bd6bb5e321d0820e2a83bb9ff476c3923d505dd31a60618e006103c1872dbc`。
 - 验证环境：`D:\2026Gadagada\.venv`，Python 3.11.7，onnxruntime 1.32.0（CPU）。
 
+### 对话要点
+
+- 先读 `AGENTS.md` 与 `.qoder/rules/contest.md`，确认复用 ICT 环境、不擅自安装依赖、不提交权重。
+- 第一次检查发现 `onnxruntime` 装在全局 Python 而不是 ICT venv，按规则停止并说明，未自行安装或改用全局解释器。
+- 运行时就绪后先读取真实输入/输出签名并汇报，再写适配器；未凭记忆猜测 shape。
+- 明确采用原始请求体上传，避免引入 `python-multipart`；掩膜格式选择 PNG 并说明理由。
+
+### 改动文件
+
+- 推理：`src/xunzheng_inference/adapters/base.py`、`adapters/onnx_seg.py`、`registry.py`、`gadaseg.py`
+- 后端：`src/xunzheng_backend/inference.py`、`app.py`
+- 前端：`src/api/{client,endpoints,types,capabilities}.ts`、`src/router/routes.ts`、`src/layouts/AppShell.vue`、`src/lib/inferenceOverlay.ts`、`src/components/RecognitionOverlay.vue`、`src/views/RecognitionView.vue`
+- 测试：`tests/test_onnx_seg.py`、`tests/test_inference_api.py`、`frontend/tests/{RecognitionView,recognitionOverlay}.spec.ts`、`frontend/tests/capabilities.spec.ts`
+- 工具与文档：`tools/manual_gadaseg_check.py`、`README.md`、`docs/qoder-process.md`
+- 依赖声明：`pyproject.toml` 的 `onnx` 可选组、`requirements-backend.lock`
+
 ### 关键决策
 
 1. **掩膜用 PNG 而不是多边形**：实例掩膜可能包含孔洞和细裂缝，多边形近似会失真；裁剪到外接框后的 1-bit PNG 体积小，前端按偏移直接绘制。
