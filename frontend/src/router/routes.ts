@@ -26,6 +26,12 @@ export const ROUTES: readonly RouteRecordRaw[] = [
     meta: { title: '巡检任务', requiresCredentials: true },
   },
   {
+    path: '/recognition',
+    name: 'recognition',
+    component: () => import('@/views/RecognitionView.vue'),
+    meta: { title: '病害识别', requiresCredentials: true },
+  },
+  {
     path: '/tasks/:taskId',
     name: 'task-detail',
     component: () => import('@/views/TaskDetailView.vue'),

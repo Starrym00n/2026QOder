@@ -41,14 +41,15 @@ const vernierRef = ref<HTMLElement | null>(null)
 const mobileRailOpen = ref(false)
 
 /** 主工作台 01–06 编号工位；不附加照搬的外部状态徽标。 */
-const NAV_TITLES = ['项目概览', '资产列表', '巡检任务', '报告中心', '模型与训练', '接口状态']
+const NAV_TITLES = ['项目概览', '资产列表', '巡检任务', '病害识别', '报告中心', '模型与训练', '接口状态']
 const NAV_CODES: Record<string, string> = {
   overview: '01',
   assets: '02',
   tasks: '03',
-  reports: '04',
-  models: '05',
-  endpoints: '06',
+  recognition: '04',
+  reports: '05',
+  models: '06',
+  endpoints: '07',
 }
 
 const navItems = computed(() =>
@@ -205,7 +206,7 @@ function signOut(): void {
         <nav class="rail-nav-wrap">
           <div class="rail-section-head">
             <span class="micro-label">工位索引</span>
-            <span class="micro-label">06</span>
+            <span class="micro-label">{{ String(navItems.length).padStart(2, '0') }}</span>
           </div>
 
           <div class="nav-track">

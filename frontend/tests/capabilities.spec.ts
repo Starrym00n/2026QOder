@@ -7,7 +7,12 @@ describe('接口能力登记', () => {
     const implemented = ENDPOINTS.filter((item) => item.status === 'implemented').map(
       (item) => item.id,
     )
-    expect(implemented).toEqual(['health', 'training-recipes', 'training-plan-validate'])
+    expect(implemented).toEqual([
+      'health',
+      'training-recipes',
+      'training-plan-validate',
+      'inference',
+    ])
   })
 
   it('设计稿中的业务接口一律标记为待实现', () => {

@@ -1,7 +1,7 @@
 /**
  * 前端关注接口的静态实现状态登记，包含现有接口与部分规格草案项。
  *
- * 后端目前只实现了健康检查、训练配方列表和训练计划校验三项。其余接口在
+ * 后端目前实现了健康检查、训练配方列表、训练计划校验和单图推理四项。其余接口在
  * 设计稿里存在但代码尚未落地，前端必须显示“未实现”，不能返回空数组或
  * 示例数据让页面看起来已经工作。
  */
@@ -42,6 +42,13 @@ export const ENDPOINTS: readonly EndpointRecord[] = [
     method: 'POST',
     path: '/api/v1/projects/{project_id}/training-plans/validate',
     summary: '校验训练计划',
+    status: 'implemented',
+  },
+  {
+    id: 'inference',
+    method: 'POST',
+    path: '/api/v1/projects/{project_id}/inference',
+    summary: '单图病害实例分割',
     status: 'implemented',
   },
   {

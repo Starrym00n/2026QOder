@@ -46,6 +46,39 @@ export interface TrainingPlan {
   readonly model_version: string
 }
 
+/** 裁剪到外接框的无损掩膜；`x/y` 为原图像素偏移。 */
+export interface InferenceMask {
+  readonly encoding: 'png-base64'
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+  readonly data: string
+}
+
+/** 单个病害实例；框为原图坐标，置信度不代表结构安全概率。 */
+export interface InferenceInstance {
+  readonly class_id: number
+  readonly class_name: string
+  readonly score: number
+  readonly bbox: readonly [number, number, number, number]
+  readonly mask: InferenceMask
+}
+
+/** `POST /projects/{project_id}/inference` 的响应。 */
+export interface InferenceResponse {
+  readonly schema_version: '1.0'
+  readonly model_id: string
+  readonly model_version: string
+  readonly device: string
+  readonly image: { readonly width: number; readonly height: number }
+  readonly conf: number
+  readonly iou: number
+  readonly max_det: number
+  readonly instances: readonly InferenceInstance[]
+  readonly timings_ms: Readonly<Record<string, number>>
+}
+
 /** 客户端读取的可选错误字段；部分后端鉴权错误另使用 detail。 */
 export interface ApiErrorBody {
   readonly error_code?: string

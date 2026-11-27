@@ -37,6 +37,10 @@ export interface RequestOptions {
   readonly method: 'GET' | 'POST'
   readonly path: string
   readonly body?: unknown
+  /** 原始二进制请求体；与 `body` 二选一，用于图片上传。 */
+  readonly rawBody?: Blob
+  /** `rawBody` 的媒体类型，写入 Content-Type。 */
+  readonly contentType?: string
   /** 公开接口关闭鉴权，避免无效凭证影响健康检查。 */
   readonly authenticated?: boolean
   /** 可选取消信号，由调用方控制请求生命周期。 */
@@ -52,7 +56,11 @@ export interface RequestOptions {
 export async function requestJson<T>(options: RequestOptions): Promise<T> {
   const token = readOperatorToken()
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (options.rawBody !== undefined) {
+    headers['Content-Type'] = options.contentType ?? 'application/octet-stream'
+  } else if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
   if (token && options.authenticated !== false) {
     if (!/^[\x21-\x7e]+$/.test(token)) {
       throw new ApiError('CREDENTIALS_INVALID', '令牌字符无效，请重新填写操作员令牌')
@@ -65,7 +73,9 @@ export async function requestJson<T>(options: RequestOptions): Promise<T> {
     response = await fetch(`${resolveBaseUrl()}${options.path}`, {
       method: options.method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body:
+        options.rawBody ??
+        (options.body === undefined ? undefined : JSON.stringify(options.body)),
       signal: options.signal ?? null,
       credentials: 'same-origin',
     })
@@ -121,6 +131,21 @@ export function describeError(code: string, status: number): string {
     RECIPE_NOT_FOUND: '当前项目的训练配方不存在',
     DATASET_NOT_FOUND: '当前配方的数据集不存在',
     RECIPE_VERSION_CHANGED: '配方版本已变化，请重新校验计划',
+    IMAGE_TYPE_UNSUPPORTED: '仅支持 JPEG 或 PNG 图片',
+    IMAGE_TOO_LARGE: '图片超过 10 MiB 上限',
+    IMAGE_PIXELS_EXCEEDED: '图片像素超过 4000 万上限',
+    IMAGE_INVALID: '图片无法解码或已损坏',
+    MODEL_UNAVAILABLE: '服务端未找到推理模型，请检查部署',
+    WEIGHTS_HASH_MISMATCH: '模型校验失败，已拒绝加载',
+    MODEL_SHAPE_INVALID: '模型输入输出形状与约定不符',
+    MODEL_LOAD_FAILED: '模型加载失败',
+    DEVICE_UNAVAILABLE: '请求的计算设备不可用',
+    DEVICE_INVALID: '计算设备标识无效',
+    ONNXRUNTIME_NOT_INSTALLED: '服务端缺少 onnxruntime 运行时',
+    NUMPY_NOT_INSTALLED: '服务端缺少 numpy 运行时',
+    MODEL_NOT_READY: '推理模型尚未就绪',
+    INFERENCE_PARAMETER_INVALID: '推理参数超出允许范围',
+    INFERENCE_FAILED: '推理执行失败，请使用请求追踪 ID 排查',
     ROUTE_NOT_FOUND: '后端未提供该接口，请核对服务版本',
     METHOD_NOT_ALLOWED: '后端不支持该请求方法',
     INTERNAL_ERROR: '后端处理失败，请使用请求追踪 ID 排查',
@@ -137,6 +162,10 @@ export function describeStatus(status: number): string {
       return '当前令牌无权访问该项目'
     case 404:
       return '接口或资源不存在'
+    case 413:
+      return '上传内容超过大小上限'
+    case 415:
+      return '上传内容类型不受支持'
     case 422:
       return '请求参数未通过校验'
     case 503:
