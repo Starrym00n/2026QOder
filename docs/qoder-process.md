@@ -215,3 +215,28 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 
 - 桌面宽屏布局仍受内置浏览器 822px 视口限制，未做可视化验证。
 - 页面显示的 3 seed 单值为 ONNX 评价；指标文件 note 中的 PyTorch 均值为 88.86（87.94—89.86），页面未混用两个范围。
+
+## 2026-11-27：修复掩膜被画成实心矩形（问题 1）
+
+### 根因确认
+
+- 后端内部掩膜为 mode `1`，响应直接保存为 1-bit PNG；该格式没有透明通道，背景是不透明黑色。
+- 前端用 `globalCompositeOperation='source-in'` 按 alpha 上色，于是整个外接框都被填色。
+- 用真实浏览器请求确认：修复前首个掩膜 152×287，透明像素为 0。
+
+### 选型
+
+采用 **A：后端输出 LA PNG**。理由是接口契约本身直接表达“哪些像素属于实例”，不依赖前端把亮度猜成透明度；内部仍保留 mode `1` 作为面积与参照对比口径。
+
+### 改动
+
+- `src/xunzheng_backend/inference.py`：新增 `encode_mask_png()`，把二值掩膜合成为 L+alpha 的 LA PNG（前景 255、背景 0），响应掩膜统一经此编码。
+- `frontend/src/lib/inferenceOverlay.ts`：新增纯函数 `maskTint(classId, alpha, opacity)`；`RecognitionOverlay` 用它与 `source-in` 合成着色。
+- `frontend/src/api/types.ts`、`README.md`：同步 LA/透明度契约说明。
+- 测试：`tests/test_inference_api.py` 断言返回 PNG 为 LA、背景 alpha=0、前景 alpha=255、前景数等于原面积；`frontend/tests/recognitionOverlay.spec.ts` 断言 `maskTint` 的背景/前景/未知类别输出。
+
+### 验证
+
+- 后端 `pytest`：65 passed，9 skipped；参照测试 `6 passed`（59/59，score/bbox/面积均通过）。
+- `ruff`、`mypy` 通过；前端 `vue-tsc`、`vitest` 83 passed、`vite build` 通过。
+- 浏览器真实接口：第 1 个实例掩膜 219×294，alpha=255 为 37,975 像素、alpha=0 为 26,411、无半透明像素；37,975 与参照 `mask_area_px` 一致。

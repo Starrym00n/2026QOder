@@ -1,6 +1,7 @@
 """同步推理接口的边界、权限与错误映射测试；不加载真实权重。"""
 
 import asyncio
+import base64
 import io
 from pathlib import Path
 
@@ -19,6 +20,8 @@ from xunzheng_backend.inference import (
     read_image_body,
 )
 from xunzheng_backend.training import TrainingService
+from xunzheng_inference.adapters.base import MaskInstance
+from xunzheng_inference.contracts import Detection
 from xunzheng_inference.errors import IntegrationError
 from xunzheng_inference.gadaseg import (
     MAX_DET,
@@ -199,6 +202,33 @@ def test_read_image_body_rejects_declared_length_without_reading():
 def test_media_type_ignores_parameters():
     assert media_type("image/png; charset=binary") == "image/png"
     assert media_type(None) == ""
+
+
+def test_response_mask_is_transparent_outside_instance(tmp_path):
+    """返回的掩膜必须是 LA：背景 alpha=0、前景 alpha=255，面积不变。"""
+    mask = Image.new("1", (4, 4), 0)
+    for x in range(2):
+        for y in range(2):
+            mask.putpixel((x, y), 255)
+    detection = Detection(class_id=0, score=0.9, bbox=(0.0, 0.0, 4.0, 4.0))
+    worker = InferenceWorker(tmp_path / "runtime", tmp_path / "missing.onnx")
+    try:
+        response = worker._response(
+            Image.new("RGB", (4, 4)),
+            [MaskInstance(detection=detection, mask=mask, offset=(0, 0))],
+            0.25,
+            "cpu",
+            {},
+        )
+    finally:
+        worker.close()
+    png = Image.open(io.BytesIO(base64.b64decode(response.instances[0].mask.data)))
+    assert png.mode == "LA"
+    alpha = png.getchannel("A")
+    assert alpha.getpixel((0, 0)) == 255
+    assert alpha.getpixel((3, 3)) == 0
+    assert alpha.histogram()[255] == 4
+    assert alpha.histogram()[0] == 12
 
 
 def test_worker_checks_model_presence_and_hash(tmp_path):

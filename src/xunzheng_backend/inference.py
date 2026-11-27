@@ -47,7 +47,7 @@ class Payload(BaseModel):
 
 
 class MaskPayload(Payload):
-    """裁剪到外接框的无损 PNG；`x/y` 为原图像素偏移。"""
+    """裁剪到外接框的 LA PNG；背景 alpha=0，前景 alpha=255。"""
 
     encoding: Literal["png-base64"] = "png-base64"
     x: int = Field(ge=0)
@@ -87,6 +87,19 @@ class InferenceResponse(StrictContract):
     max_det: int = Field(ge=1)
     instances: list[InstancePayload] = Field(default_factory=list)
     timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+def encode_mask_png(mask: Image.Image) -> str:
+    """把二值掩膜编码为带透明通道的 LA PNG（base64）。
+
+    前景为白色且 alpha=255，背景 alpha=0；前端直接按 alpha 上色，
+    接口契约本身即可表达“哪些像素属于实例”，不依赖亮度约定。
+    """
+    binary = mask.convert("L").point(lambda value: 255 if value >= 128 else 0)
+    layered = Image.merge("LA", (binary, binary))
+    buffer = io.BytesIO()
+    layered.save(buffer, format="PNG")
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
 class InferenceWorker:
@@ -159,8 +172,6 @@ class InferenceWorker:
             class_name = CLASSES.get(detection.class_id)
             if class_name is None:
                 raise IntegrationError("RESULT_CLASS_INVALID")
-            buffer = io.BytesIO()
-            item.mask.save(buffer, format="PNG")
             x1, y1, x2, y2 = (round(float(value), 3) for value in detection.bbox)
             payloads.append(
                 InstancePayload(
@@ -173,7 +184,7 @@ class InferenceWorker:
                         y=item.offset[1],
                         width=item.mask.width,
                         height=item.mask.height,
-                        data=base64.b64encode(buffer.getvalue()).decode("ascii"),
+                        data=encode_mask_png(item.mask),
                     ),
                 )
             )

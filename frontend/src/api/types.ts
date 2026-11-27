@@ -46,7 +46,7 @@ export interface TrainingPlan {
   readonly model_version: string
 }
 
-/** 裁剪到外接框的无损掩膜；`x/y` 为原图像素偏移。 */
+/** 裁剪到外接框的 LA PNG；背景 alpha=0、前景 alpha=255，`x/y` 为原图像素偏移。 */
 export interface InferenceMask {
   readonly encoding: 'png-base64'
   readonly x: number

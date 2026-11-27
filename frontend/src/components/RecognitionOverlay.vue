@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { InferenceInstance } from '@/api/types'
 import { bboxToDisplay, fitViewport, type Viewport } from '@/lib/geometry'
-import { classColor, maskPlacement } from '@/lib/inferenceOverlay'
+import { classColor, maskPlacement, maskTint } from '@/lib/inferenceOverlay'
 
 /**
  * 原图与实例叠加层：掩膜按类别着色，框与标签始终绘制在掩膜之上。
@@ -84,11 +84,9 @@ function drawMask(
   if (!layer) return
   layer.drawImage(image, 0, 0, width, height)
   layer.globalCompositeOperation = 'source-in'
-  layer.fillStyle = color
+  layer.fillStyle = maskTint(instance.class_id, 255, 0.38)
   layer.fillRect(0, 0, width, height)
-  context.globalAlpha = 0.38
   context.drawImage(offscreen, placement.left, placement.top, placement.width, placement.height)
-  context.globalAlpha = 1
   context.strokeStyle = color
   context.lineWidth = 1
   context.strokeRect(placement.left, placement.top, placement.width, placement.height)
