@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import io
+import json
 from pathlib import Path
 
 import pytest
@@ -256,3 +257,45 @@ def test_worker_rejects_invalid_device(tmp_path):
             worker.infer(Image.new("RGB", (8, 8)), 0.25, "tpu")
     finally:
         worker.close()
+
+
+def test_app_starts_without_model_and_reports_503(tmp_path):
+    """预热失败只记录稳定错误码，健康检查仍可用，推理按原映射返回 503。"""
+    worker = InferenceWorker(tmp_path / "runtime", tmp_path / "missing.onnx")
+    app = create_app(
+        TrainingService(tmp_path / "training"), TOKEN, frozenset({"p1"}), worker
+    )
+    with TestClient(app) as client:
+        assert client.get("/api/v1/health").status_code == 200
+        response = client.post(URL, headers=_headers(), content=_png())
+        assert response.status_code == 503
+        assert response.json()["error_code"] == "MODEL_UNAVAILABLE"
+        assert app.state.inference_warmup_error == "MODEL_UNAVAILABLE"
+
+    records = [
+        json.loads(line)
+        for path in (tmp_path / "logs").glob("*.jsonl")
+        for line in path.read_text(encoding="utf-8").splitlines()
+    ]
+    warmup = [item for item in records if item.get("stage") == "inference_warmup"]
+    assert warmup and warmup[-1]["error_code"] == "MODEL_UNAVAILABLE"
+    assert str(tmp_path) not in json.dumps(records, ensure_ascii=False)
+
+
+def test_default_model_path_is_independent_of_cwd(tmp_path, monkeypatch):
+    """从其他工作目录启动时，默认模型仍相对仓库根目录解析。"""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("XUNZHENG_MODEL_PATH", raising=False)
+    app = create_app(TrainingService(tmp_path / "training"), TOKEN, frozenset({"p1"}))
+    expected = Path(__file__).resolve().parents[1] / "models/gadaseg-t10-r800.onnx"
+    assert app.state.inference.model_path == expected.resolve()
+    app.state.inference.close()
+
+
+def test_model_path_can_be_overridden_by_environment(tmp_path, monkeypatch):
+    """部署可用 XUNZHENG_MODEL_PATH 覆盖默认权重位置。"""
+    custom = tmp_path / "custom.onnx"
+    monkeypatch.setenv("XUNZHENG_MODEL_PATH", str(custom))
+    app = create_app(TrainingService(tmp_path / "training"), TOKEN, frozenset({"p1"}))
+    assert app.state.inference.model_path == custom.resolve()
+    app.state.inference.close()

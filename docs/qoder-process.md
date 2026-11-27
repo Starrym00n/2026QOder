@@ -240,3 +240,27 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 - 后端 `pytest`：65 passed，9 skipped；参照测试 `6 passed`（59/59，score/bbox/面积均通过）。
 - `ruff`、`mypy` 通过；前端 `vue-tsc`、`vitest` 83 passed、`vite build` 通过。
 - 浏览器真实接口：第 1 个实例掩膜 219×294，alpha=255 为 37,975 像素、alpha=0 为 26,411、无半透明像素；37,975 与参照 `mask_area_px` 一致。
+
+## 2026-11-27：修复缺模型或启动目录导致后端不可用（问题 2）
+
+### 根因确认
+
+- `create_app` 用相对路径 `models/gadaseg-t10-r800.onnx`，依赖启动目录；从其他目录启动会找不到模型。
+- lifespan 中 `warmup()` 抛错会阻止整个应用启动，健康检查与训练接口一起不可用。
+- `create_app` 文档注释仍写着“不在启动时加载模型”，与实际行为矛盾。
+
+### 改动
+
+- `src/xunzheng_backend/app.py`：新增 `PROJECT_ROOT` 与 `resolve_model_path()`；默认模型路径相对仓库根目录解析，可用 `XUNZHENG_MODEL_PATH` 覆盖（相对值仍基于仓库根目录）。
+- 默认推理存储根也改为仓库根目录下的 `var/inference`，不依赖启动目录。
+- lifespan：预热失败只记录 `stage_failed` / `stage=inference_warmup` / 稳定 `error_code`，不含路径；服务继续启动，推理接口仍按原映射返回 503。
+- 修正 `create_app` 与 lifespan 文档注释。
+- `README.md`：说明路径解析、环境变量与预热失败行为。
+- 测试：新增缺模型启动、cwd 无关路径、环境变量覆盖三个用例。
+
+### 验证
+
+- 后端 `pytest`：68 passed，9 skipped；参照测试 `6 passed`（59/59）。
+- `ruff`、`mypy` 通过；前端 `vue-tsc`、`vitest` 83 passed、`vite build` 通过。
+- 缺模型测试：应用启动成功，`/health` 返回 200，推理返回 503 `MODEL_UNAVAILABLE`，日志含稳定错误码且不含临时路径。
+- 从 `D:\2026QOder\var` 启动真实服务：`/health` 200，`POST /api/v1/projects/demo/inference` 200，确认不再依赖启动目录。

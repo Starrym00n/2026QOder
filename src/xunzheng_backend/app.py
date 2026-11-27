@@ -30,6 +30,18 @@ from .inference import (
 )
 from .training import TrainingPlan, TrainingRequest, TrainingService
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+MODEL_PATH_ENV = "XUNZHENG_MODEL_PATH"
+
+
+def resolve_model_path() -> Path:
+    """解析默认模型路径：相对路径一律基于仓库根目录，不依赖启动目录。"""
+    configured = os.environ.get(MODEL_PATH_ENV)
+    candidate = Path(configured).expanduser() if configured else Path(
+        "models/gadaseg-t10-r800.onnx"
+    )
+    return candidate if candidate.is_absolute() else PROJECT_ROOT / candidate
+
 
 def create_app(
     service: TrainingService | None = None,
@@ -37,7 +49,7 @@ def create_app(
     projects: frozenset[str] | None = None,
     inference: InferenceWorker | None = None,
 ) -> FastAPI:
-    """创建仅处理 API 的应用；推理在工作线程中执行，不在启动时加载模型。"""
+    """创建 API 应用；启动时尝试预热默认 CPU 会话，失败只记录并继续。"""
     service = service or TrainingService(Path("var/training"))
     if token is None:
         token = os.environ.get("XUNZHENG_API_TOKEN")
@@ -45,13 +57,14 @@ def create_app(
         configured_projects = os.environ.get("XUNZHENG_PROJECTS", "").split(",")
         projects = frozenset(filter(None, map(str.strip, configured_projects)))
     inference = inference or InferenceWorker(
-        Path("var/inference"), Path("models/gadaseg-t10-r800.onnx")
+        PROJECT_ROOT / "var/inference", resolve_model_path()
     )
     app = FastAPI(title="桥智巡后端基础接口", version="0.1.0", lifespan=lifespan)
     app.state.training = service
     app.state.token = token
     app.state.projects = projects
     app.state.inference = inference
+    app.state.inference_warmup_error = None
     install_errors(app)
     app.include_router(router)
     return app
@@ -59,11 +72,25 @@ def create_app(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """启动时初始化运行日志，不加载模型框架。"""
+    """初始化日志并尝试预热推理；失败记录稳定错误码但阻止不了其他接口。"""
     logger = configure_logging(Settings(root=app.state.training.root.parent))
     handlers = logger.handlers[:]
     try:
-        app.state.inference.warmup()
+        error_code: str | None = None
+        try:
+            app.state.inference.warmup()
+        except IntegrationError as exc:
+            error_code = exc.code
+        except Exception:
+            error_code = "INFERENCE_WARMUP_FAILED"
+        app.state.inference_warmup_error = error_code
+        if error_code is not None:
+            emit(
+                "stage_failed",
+                trace_id=uuid4().hex,
+                stage="inference_warmup",
+                error_code=error_code,
+            )
         yield
     finally:
         app.state.inference.close()

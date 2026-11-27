@@ -38,7 +38,7 @@ models/gadaseg-t10-r800.onnx
 SHA-256 69bd6bb5e321d0820e2a83bb9ff476c3923d505dd31a60618e006103c1872dbc
 ```
 
-后端在应用启动时把权重复制到 `var/inference`、校验 SHA-256 并创建唯一的 CPU ONNX 会话；模型缺失或摘要不一致会导致启动失败，不会在请求期静默降级。运行时需要 CPU 版 `onnxruntime` 与 OpenCV（letterbox 与掩膜上采样使用 `cv2.INTER_LINEAR`，以便与 Ultralytics 参照输出对齐）；两者已在验证环境中安装，本仓库不负责安装。
+后端在应用启动时尝试把权重复制到 `var/inference`、校验 SHA-256 并创建唯一的 CPU ONNX 会话。预热失败只写结构化日志（稳定错误码，不含路径），健康检查与训练接口照常启动，推理接口返回 `503`；不会在请求期静默降级。默认模型路径相对仓库根目录解析，可用 `XUNZHENG_MODEL_PATH` 覆盖，不依赖启动时所在目录。运行时需要 CPU 版 `onnxruntime` 与 OpenCV（letterbox 与掩膜上采样使用 `cv2.INTER_LINEAR`，以便与 Ultralytics 参照输出对齐）；两者已在验证环境中安装，本仓库不负责安装。
 
 接口采用原始请求体，不引入 `python-multipart`：
 
