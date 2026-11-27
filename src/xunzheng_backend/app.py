@@ -9,15 +9,25 @@ from time import perf_counter
 from typing import Annotated, Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from xunzheng_inference.errors import IntegrationError
+from xunzheng_inference.gadaseg import DEFAULT_CONF
 from xunzheng_inference.logging_config import configure_logging, emit
 from xunzheng_inference.settings import Settings
 
+from .inference import (
+    ALLOWED_CONTENT_TYPES,
+    InferenceResponse,
+    InferenceWorker,
+    decode_upload,
+    media_type,
+    read_image_body,
+)
 from .training import TrainingPlan, TrainingRequest, TrainingService
 
 
@@ -25,18 +35,23 @@ def create_app(
     service: TrainingService | None = None,
     token: str | None = None,
     projects: frozenset[str] | None = None,
+    inference: InferenceWorker | None = None,
 ) -> FastAPI:
-    """创建仅处理 API 的应用；此处不调度训练或推理。"""
+    """创建仅处理 API 的应用；推理在工作线程中执行，不在启动时加载模型。"""
     service = service or TrainingService(Path("var/training"))
     if token is None:
         token = os.environ.get("XUNZHENG_API_TOKEN")
     if projects is None:
         configured_projects = os.environ.get("XUNZHENG_PROJECTS", "").split(",")
         projects = frozenset(filter(None, map(str.strip, configured_projects)))
+    inference = inference or InferenceWorker(
+        Path("var/inference"), Path("models/gadaseg-t10-r800.onnx")
+    )
     app = FastAPI(title="桥智巡后端基础接口", version="0.1.0", lifespan=lifespan)
     app.state.training = service
     app.state.token = token
     app.state.projects = projects
+    app.state.inference = inference
     install_errors(app)
     app.include_router(router)
     return app
@@ -50,6 +65,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        app.state.inference.close()
         for handler in handlers:
             handler.close()
             if handler in logger.handlers:
@@ -76,6 +92,18 @@ def project_service(
 
 
 ServiceDep = Annotated[TrainingService, Depends(project_service)]
+
+
+def project_inference(
+    project_id: str, request: Request, _: Annotated[None, Depends(authorize)]
+) -> InferenceWorker:
+    """推理接口复用同一令牌与项目白名单，不接受任意模型路径。"""
+    if project_id not in request.app.state.projects:
+        raise HTTPException(403, "PROJECT_FORBIDDEN")
+    return request.app.state.inference
+
+
+InferenceDep = Annotated[InferenceWorker, Depends(project_inference)]
 router = APIRouter(prefix="/api/v1")
 
 
@@ -106,6 +134,22 @@ def recipes(project_id: str, service: ServiceDep) -> list[dict[str, str]]:
 def validate_training(project_id: str, body: TrainingRequest, service: ServiceDep) -> TrainingPlan:
     """校验待交接的训练计划，不表示训练任务已入队。"""
     return service.plan(project_id, body)
+
+
+@router.post("/projects/{project_id}/inference", response_model=InferenceResponse)
+async def infer_image(
+    project_id: str,
+    request: Request,
+    worker: InferenceDep,
+    conf: Annotated[float, Query(ge=0.001, le=1.0)] = DEFAULT_CONF,
+    device: Annotated[str, Query(pattern=r"^(cpu|cuda(:[0-9]+)?)$")] = "cpu",
+) -> InferenceResponse:
+    """对单张 JPEG/PNG 同步推理，返回原图坐标的实例框与裁剪掩膜。"""
+    if media_type(request.headers.get("content-type")) not in ALLOWED_CONTENT_TYPES:
+        raise HTTPException(415, "IMAGE_TYPE_UNSUPPORTED")
+    data = await read_image_body(request)
+    image = decode_upload(data)
+    return await run_in_threadpool(worker.infer, image, conf, device)
 
 
 def install_errors(app: FastAPI) -> None:
@@ -158,8 +202,25 @@ def install_errors(app: FastAPI) -> None:
     async def domain_error(request: Request, exc: IntegrationError) -> JSONResponse:
         """使用稳定业务错误码隐藏内部异常详情。"""
         return JSONResponse(
-            status_code={"RECIPE_NOT_FOUND": 404, "DATASET_NOT_FOUND": 404,
-                         "RECIPE_VERSION_CHANGED": 409}.get(exc.code, 500),
+            status_code={
+                "RECIPE_NOT_FOUND": 404,
+                "DATASET_NOT_FOUND": 404,
+                "RECIPE_VERSION_CHANGED": 409,
+                "IMAGE_TYPE_UNSUPPORTED": 415,
+                "IMAGE_TOO_LARGE": 413,
+                "IMAGE_PIXELS_EXCEEDED": 413,
+                "IMAGE_INVALID": 422,
+                "DEVICE_INVALID": 422,
+                "INFERENCE_PARAMETER_INVALID": 422,
+                "MODEL_UNAVAILABLE": 503,
+                "MODEL_NOT_READY": 503,
+                "MODEL_SHAPE_INVALID": 503,
+                "MODEL_LOAD_FAILED": 503,
+                "DEVICE_UNAVAILABLE": 503,
+                "ONNXRUNTIME_NOT_INSTALLED": 503,
+                "NUMPY_NOT_INSTALLED": 503,
+                "WEIGHTS_HASH_MISMATCH": 503,
+            }.get(exc.code, 500),
             content={"error_code": exc.code, "request_id": request.state.request_id},
         )
 
