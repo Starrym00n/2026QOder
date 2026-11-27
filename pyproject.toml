@@ -12,7 +12,7 @@ dependencies = ["pydantic>=2,<3", "Pillow>=13"]
 [project.optional-dependencies]
 backend = ["fastapi>=0.115", "uvicorn>=0.30", "httpx>=0.28"]
 torch = ["torch>=2.6", "numpy>=1.26,<3"]
-onnx = ["onnxruntime>=1.20", "numpy>=1.26,<3"]
+onnx = ["onnxruntime>=1.20", "opencv-python-headless>=4.13,<5", "numpy>=1.26,<3"]
 dev = ["pytest>=7", "ruff", "mypy", "build"]
 dataset = ["opencv-python-headless>=4.13,<5", "PyYAML>=6,<7", "numpy>=1.26,<3"]
 

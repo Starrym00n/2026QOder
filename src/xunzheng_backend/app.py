@@ -219,6 +219,7 @@ def install_errors(app: FastAPI) -> None:
                 "DEVICE_UNAVAILABLE": 503,
                 "ONNXRUNTIME_NOT_INSTALLED": 503,
                 "NUMPY_NOT_INSTALLED": 503,
+                "OPENCV_NOT_INSTALLED": 503,
                 "WEIGHTS_HASH_MISMATCH": 503,
             }.get(exc.code, 500),
             content={"error_code": exc.code, "request_id": request.state.request_id},

@@ -37,6 +37,14 @@ def require_numpy() -> Any:
         raise IntegrationError("NUMPY_NOT_INSTALLED") from exc
 
 
+def require_opencv() -> Any:
+    """延迟导入 OpenCV；letterbox 与掩膜上采样必须与 Ultralytics 一致。"""
+    try:
+        return importlib.import_module("cv2")
+    except ImportError as exc:
+        raise IntegrationError("OPENCV_NOT_INSTALLED") from exc
+
+
 @dataclass(frozen=True)
 class LetterboxMeta:
     """记录 letterbox 的缩放比例与左上填充，用于坐标反算。"""
@@ -56,22 +64,22 @@ class Letterboxed:
 
 
 def letterbox_image(image: Image.Image, size: int, pad: int) -> Letterboxed:
-    """等比缩放并居中填充，返回 NCHW FP32 张量与反算参数。"""
+    """按 Ultralytics LetterBox 语义缩放填充，返回 NCHW FP32 张量。"""
     np = require_numpy()
+    cv2 = require_opencv()
     if image.width <= 0 or image.height <= 0 or size <= 0 or not 0 <= pad <= 255:
         raise IntegrationError("IMAGE_INVALID")
-    source = image if image.mode == "RGB" else image.convert("RGB")
-    ratio = min(size / source.width, size / source.height)
-    new_width = max(1, int(round(source.width * ratio)))
-    new_height = max(1, int(round(source.height * ratio)))
+    source = np.asarray(image.convert("RGB"))
+    ratio = min(size / source.shape[1], size / source.shape[0])
+    new_width = max(1, int(round(source.shape[1] * ratio)))
+    new_height = max(1, int(round(source.shape[0] * ratio)))
     pad_left = int(round((size - new_width) / 2 - 0.1))
     pad_top = int(round((size - new_height) / 2 - 0.1))
-    canvas = Image.new("RGB", (size, size), (pad, pad, pad))
-    canvas.paste(
-        source.resize((new_width, new_height), Image.Resampling.BILINEAR),
-        (pad_left, pad_top),
+    canvas = np.full((size, size, 3), pad, dtype=np.uint8)
+    canvas[pad_top : pad_top + new_height, pad_left : pad_left + new_width] = cv2.resize(
+        source, (new_width, new_height), interpolation=cv2.INTER_LINEAR
     )
-    array = np.asarray(canvas, dtype=np.float32) / 255.0
+    array = canvas.astype(np.float32) / 255.0
     tensor = np.ascontiguousarray(array.transpose(2, 0, 1)[None])
     return Letterboxed(
         tensor=tensor,
@@ -203,27 +211,21 @@ def decode_predictions(
 
     prototypes = output1[0].reshape(32, -1)
     logits = coefficients @ prototypes
-    masks = (logits > 0).reshape(-1, output1.shape[2], output1.shape[3])
-    grid = output1.shape[2] / meta.size
+    masks = logits.reshape(-1, output1.shape[2], output1.shape[3])
     instances: list[MaskInstance] = []
     for index in range(len(keep)):
-        x1 = max(0, int(np.floor(restored[index, 0])))
-        y1 = max(0, int(np.floor(restored[index, 1])))
+        x1 = max(0, int(np.ceil(restored[index, 0])))
+        y1 = max(0, int(np.ceil(restored[index, 1])))
         x2 = min(width, int(np.ceil(restored[index, 2])))
         y2 = min(height, int(np.ceil(restored[index, 3])))
         if x2 <= x1 or y2 <= y1:
             continue
-        gx1 = min(max(int(np.floor(boxes[index, 0] * grid)), 0), masks.shape[2])
-        gy1 = min(max(int(np.floor(boxes[index, 1] * grid)), 0), masks.shape[1])
-        gx2 = min(max(int(np.ceil(boxes[index, 2] * grid)), 0), masks.shape[2])
-        gy2 = min(max(int(np.ceil(boxes[index, 3] * grid)), 0), masks.shape[1])
-        crop = masks[index, gy1:gy2, gx1:gx2]
-        if crop.size == 0:
+        binary = _upsample_mask(masks[index], width, height)
+        crop = binary[y1:y2, x1:x2]
+        if not crop.any():
             continue
-        mask_image = (
-            Image.fromarray((crop * 255).astype(np.uint8))
-            .resize((x2 - x1, y2 - y1), Image.Resampling.NEAREST)
-            .convert("1", dither=Image.Dither.NONE)
+        mask_image = Image.fromarray((crop.astype(np.uint8) * 255)).convert(
+            "1", dither=Image.Dither.NONE
         )
         instances.append(
             MaskInstance(
@@ -242,6 +244,31 @@ def decode_predictions(
             )
         )
     return instances
+
+
+def _upsample_mask(logits: Any, width: int, height: int) -> Any:
+    """按 Ultralytics `scale_masks` 语义还原单实例二值掩膜。
+
+    先去 letterbox 填充，再双线性上采样到原图尺寸，最后按 logits > 0
+    二值化；等价于 sigmoid > 0.5，但避免先阈值后缩放造成面积偏差。
+    """
+    cv2 = require_opencv()
+    np = require_numpy()
+    proto_height, proto_width = logits.shape
+    gain = min(proto_height / height, proto_width / width)
+    pad_width = proto_width - round(width * gain)
+    pad_height = proto_height - round(height * gain)
+    top = round(pad_height / 2 - 0.1)
+    left = round(pad_width / 2 - 0.1)
+    bottom = proto_height - round(pad_height / 2 + 0.1)
+    right = proto_width - round(pad_width / 2 + 0.1)
+    content = logits[top:bottom, left:right]
+    if content.size == 0:
+        raise IntegrationError("IMAGE_INVALID")
+    resized = cv2.resize(
+        content.astype(np.float32), (width, height), interpolation=cv2.INTER_LINEAR
+    )
+    return resized > 0
 
 
 def _xywh_to_xyxy(boxes: Any) -> Any:

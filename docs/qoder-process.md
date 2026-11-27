@@ -107,3 +107,54 @@ $env:PYTHONPATH = "$PWD\src"
 - 仅 1 张真实样图完成手动画像核对，未凑齐 3 张。
 - 页面“CPU 耗时”是单次请求实测，不是基准；GPU 延迟沿用给定的 RTX 4090 口径。
 - 既有问题（非本次引入）：`ManualView` 引用的 `/manual/*.png` 截图不在仓库；`pyproject.toml` 的 `testpaths` 含不存在的 `tools/dataset/tests`（当前 pytest 不受影响）。
+
+## 2026-11-27：用 Ultralytics 参照输出校准适配器（第一步）
+
+### 需求与数据
+
+- 参照文件：`tests/reference/gadaseg_t10_r800_ultralytics.json`，只读。
+- 5 张 640×640 验证图，共 59 个实例；图片由 `GADASEG_REF_IMAGES` 指向本地目录，不复制进仓库。
+- **参照数据只有 `mask_area_px`，没有掩膜像素**，所以本次只能验证掩膜面积，验证不了掩膜形状。
+- 配对口径：同类别 + 框 IoU ≥ 0.5 贪心；比较实例数、类别、score（≤0.01）、bbox（各坐标 ≤2 px）、掩膜面积（相对差 ≤3%）。
+
+### 初始差异（未改实现前）
+
+| 指标 | 结果 |
+| --- | --- |
+| 实例数 | ours 58 / ref 59，漏掉 1 个 class 0（score 0.3773） |
+| score | 最大差 0.0319 |
+| bbox | 最大坐标差 6.25 px（2 个实例超 2 px） |
+| mask_area | 25/59 超 3%，最大相对差 17.62% |
+
+逐图：10/10、5/6、30/30、6/6、7/7。
+
+### 原因定位
+
+1. **预处理插值不一致**：原实现用 Pillow `BILINEAR`，Ultralytics `LetterBox` 用 `cv2.resize(INTER_LINEAR)`。改用 OpenCV 后，59/59 的 score 与 bbox 与参照完全一致，漏检实例也恢复；确认差异来自插值，而不是 NMS 逻辑。
+2. **掩膜处理顺序不一致**：原实现先在 200×200 上阈值、再裁剪、再用最近邻放大，面积系统性偏小。Ultralytics `retina_masks` 走 `process_mask_native`：先按 `scale_masks` 去 letterbox 填充并双线性上采样到原图，再 `logits > 0` 二值化，最后 `crop_mask`。改为同一顺序后面积一致。
+3. **裁框取整**：`crop_mask` 从 `ceil(x1)` 开始、到 `ceil(x2)` 结束；原实现用 `floor(x1)`，多包含一行/列，仍有 5 个实例超 3%。改为 `ceil` 后全部通过。
+
+### 修复与结果
+
+- `src/xunzheng_inference/adapters/onnx_seg.py`：`letterbox_image` 改用 cv2；新增 `_upsample_mask`（`scale_masks` 语义）；掩膜裁框改用 `ceil`。
+- `src/xunzheng_backend/app.py`：新增 `OPENCV_NOT_INSTALLED` → 503。
+- `pyproject.toml`：`onnx` 可选组加入 `opencv-python-headless`。
+- 新增 `tests/test_gadaseg_reference.py`：未设置环境变量或缺模型时 skip；设置后校验模型/图片 SHA，并输出逐实例差异表。
+
+最终：**59/59 配对**，score 最大差 **0.000005**，bbox 最大差 **0.005 px**，掩膜面积最大相对差 **0.00%**。参照数据未修改。
+
+### 验证命令与输出
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+$env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
+& $py -m pytest -q -s -p no:cacheprovider tests/test_gadaseg_reference.py
+```
+
+- 5 张图逐张 `ours=ref`，`pairs=10/6/30/6/7`；`6 passed`。
+- 不设置 `GADASEG_REF_IMAGES` 时：`1 passed, 5 skipped`（跳过原因：未设置图片目录，不加载真实权重）。
+
+### 未完成 / 待确认
+
+- 参照缺少掩膜像素，无法逐像素验证掩膜形状；如需要，用户可重新生成带掩膜的参照数据。
+- 本次只覆盖 640×640 方形图；非方形图的 letterbox 去填充逻辑已按 `scale_masks` 语义实现，但尚未有参照数据验证。

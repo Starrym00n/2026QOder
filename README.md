@@ -38,7 +38,7 @@ models/gadaseg-t10-r800.onnx
 SHA-256 69bd6bb5e321d0820e2a83bb9ff476c3923d505dd31a60618e006103c1872dbc
 ```
 
-后端首次推理时把权重复制到 `var/inference` 并校验 SHA-256；不一致直接返回 `503 WEIGHTS_HASH_MISMATCH`，不加载模型。运行时需要 CPU 版 `onnxruntime`（已在验证环境中安装），本仓库不负责安装。
+后端首次推理时把权重复制到 `var/inference` 并校验 SHA-256；不一致直接返回 `503 WEIGHTS_HASH_MISMATCH`，不加载模型。运行时需要 CPU 版 `onnxruntime` 与 OpenCV（letterbox 与掩膜上采样使用 `cv2.INTER_LINEAR`，以便与 Ultralytics 参照输出对齐）；两者已在验证环境中安装，本仓库不负责安装。
 
 接口采用原始请求体，不引入 `python-multipart`：
 
