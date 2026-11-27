@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xunzheng-inference"
+version = "0.1.0"
+description = "Inspection model integration and single-device training primitives"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2,<3", "Pillow>=13"]
+
+[project.optional-dependencies]
+backend = ["fastapi>=0.115", "uvicorn>=0.30", "httpx>=0.28"]
+torch = ["torch>=2.6", "numpy>=1.26,<3"]
+dev = ["pytest>=7", "ruff", "mypy", "build"]
+dataset = ["opencv-python-headless>=4.13,<5", "PyYAML>=6,<7", "numpy>=1.26,<3"]
+
+[project.scripts]
+xunzheng = "xunzheng_inference.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "tools/dataset/tests"]
+pythonpath = ["src", "."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-third-party = ["ultralytics"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+

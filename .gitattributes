@@ -1,0 +1,11 @@
+# 自有源码统一LF；技能清单按原始字节核验，保留历史混合换行。
+*.py text eol=lf
+*.ts text eol=lf
+*.vue text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.docx binary
+/.codeartsdoer/skills/** -text -whitespace
+/docs/development/paper-lookup-2026-11-22/** -text -whitespace
+/docs/development/crack-48h-plan-2026-11-22/** -text -whitespace
+/third_party/** -whitespace

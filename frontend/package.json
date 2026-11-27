@@ -1,0 +1,33 @@
+{
+  "name": "xunzheng-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "巡证 AI 前端基础框架（Vue 3 + TypeScript）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "gsap": "^3.15.1",
+    "pinia": "4.1.0",
+    "three": "^0.187.0",
+    "vue": "3.5.44",
+    "vue-router": "4.6.4"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-vue": "6.0.10",
+    "@vue/test-utils": "2.5.1",
+    "happy-dom": "21.0.4",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vitest": "5.0.5",
+    "vue-tsc": "3.3.14"
+  }
+}

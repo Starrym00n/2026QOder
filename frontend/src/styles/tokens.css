@@ -1,0 +1,107 @@
+/* ============================================================================
+   设计令牌：博朗工业设计（Dieter Rams）× 蔡司光学仪器（Zeiss Optical Instruments）
+   严格收束色彩：暖石纸白 + 亚光陶瓷白 + 暖灰铝板凹槽（暗室柔和炭灰 #1B1D21，禁用纯黑），
+   全页单一国际信号橙（#D9481E）+ 真实连通仪器翡翠绿（#1F7A5C）。
+   ============================================================================ */
+
+:root {
+  /* 核心表面色阶（Warm Stone Paper × Matte Ceramic × Anodized Recessed Bay） */
+  --bg-paper: #f4f3ee;
+  --bg-rail: #f9f8f4;
+  --bg-surface: #fcfbf8;
+  --bg-recessed: #e9e7df;
+  --bg-hover: rgba(22, 23, 25, 0.035);
+  --bg-darkroom: #1b1d21;
+  --bg-darkroom-card: #23262c;
+
+  /* 兼容别名：同步映射既有工作台与次级页面变量 */
+  --paper: var(--bg-paper);
+  --paper-2: var(--bg-recessed);
+  --paper-3: #dedbd1;
+  --paper-pure: var(--bg-surface);
+
+  /* 暗房色阶（供 /setup 与暗室仪器模式共用） */
+  --obsidian: #0a0c10;
+  --obsidian-2: #12161e;
+  --obsidian-rule: rgba(235, 242, 248, 0.12);
+  --obsidian-ink: #eef2f6;
+  --obsidian-muted: #8a94a6;
+
+  /* 炭墨黑与中性灰文字层级 */
+  --ink-primary: #161719;
+  --ink-secondary: #585a60;
+  --ink-muted: #8a8c92;
+  --ink-faint: #b2b4ba;
+
+  --ink: var(--ink-primary);
+  --ink-2: var(--ink-secondary);
+  --ink-3: var(--ink-muted);
+
+  /* 1px 发丝边框与亚光陶瓷顶部微高光 */
+  --hairline: rgba(22, 23, 25, 0.09);
+  --hairline-strong: rgba(22, 23, 25, 0.18);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --recessed-shadow: inset 0 1px 3px rgba(22, 23, 25, 0.06);
+
+  --rule: var(--hairline);
+  --rule-strong: var(--hairline-strong);
+
+  /* 单一功能强调色：国际信号橙（#D9481E） */
+  --signal-orange: #d9481e;
+  --signal-orange-soft: rgba(217, 72, 30, 0.07);
+  --signal-orange-border: rgba(217, 72, 30, 0.24);
+
+  /* 真实连通态克制强调色：仪器翡翠绿（#1F7A5C） */
+  --signal-jade: #1f7a5c;
+  --signal-jade-soft: rgba(31, 122, 92, 0.08);
+  --signal-jade-border: rgba(31, 122, 92, 0.25);
+
+  /* 兼容语义色映射（收敛为橙/绿双轴，避免杂色） */
+  --flag: var(--ink-primary);
+  --flag-bright: var(--signal-orange);
+  --flag-deep: #27292d;
+  --flag-tint: rgba(22, 23, 25, 0.05);
+
+  --signal: var(--signal-orange);
+  --signal-tint: var(--signal-orange-soft);
+
+  --tech: var(--signal-jade);
+  --tech-tint: var(--signal-jade-soft);
+
+  --ok: var(--signal-jade);
+  --ok-tint: var(--signal-jade-soft);
+  --warn: #b45309;
+  --warn-tint: rgba(180, 83, 9, 0.09);
+  --danger: var(--signal-orange);
+  --danger-tint: var(--signal-orange-soft);
+
+  /* 字体混排体系 */
+  --font-sans: 'Inter', 'HarmonyOS Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', Georgia, serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', ui-monospace, Consolas,
+    monospace;
+
+  /* 精密工位尺寸与 2px–4px CNC 微倒角 */
+  --rail-width: 218px;
+  --topbar-height: 52px;
+  --setup-top-rail: 64px;
+  --setup-bottom-rail: 56px;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius: var(--radius-xs);
+  --radius-precision: var(--radius-md);
+  --gutter: 24px;
+  --hair: 1px solid var(--hairline);
+
+  --ease-instrument: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 21px;
+  --text-2xl: clamp(20px, 2vw, 24px);
+}
