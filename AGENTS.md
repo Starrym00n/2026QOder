@@ -42,6 +42,16 @@
 
 ## 5. 验证命令
 
+首次验证前在仓库根目录建立独立虚拟环境（Python 3.11；`.venv/` 已被 Git 忽略，不提交）：
+
+```powershell
+python --version   # 须为 3.11 及以上（pyproject 要求 >=3.11）
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[backend,torch,dev]"
+```
+
+`.venv` 不存在时先执行上述步骤，不要改用全局 Python 或跳过验证。
+
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m ruff check src tests
