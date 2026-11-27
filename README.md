@@ -68,7 +68,8 @@ $env:PYTHONPATH = "$PWD\src"
 - Mask AP50：88.86%（3 seed，范围 87.94–89.86；T10 valid 247 张）。
 - ONNX 延迟：6.76 ms/张（RTX 4090，batch1，P50，含前后处理）。
 - 规模：2.84M 参数、9.6 GFLOPs。
-- **实验室验证集口径，非现场验收；不展示 test 集结果。** 页面上的 CPU 耗时仅为本次请求实测，不作为基准。
+- **实验室验证集口径，非现场验收；不展示 test 集结果。**
+- 页面指标直接读取 `assets/gadaseg/metrics.json`；CPU 与浏览器延迟未实测，页面不展示。
 
 ## 许可
 

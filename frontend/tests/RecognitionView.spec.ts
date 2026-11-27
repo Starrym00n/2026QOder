@@ -7,6 +7,7 @@ import { ApiError } from '@/api/errors'
 import type { InferenceResponse } from '@/api/types'
 import RecognitionView from '@/views/RecognitionView.vue'
 import { useSessionStore } from '@/stores/session'
+import metrics from '../../assets/gadaseg/metrics.json'
 
 vi.mock('@/api/endpoints', () => ({ recognizeImage: vi.fn() }))
 
@@ -94,10 +95,15 @@ describe('病害识别页面', () => {
     )
     expect(wrapper.text()).toContain('置信度不是结构安全概率，结果需人工复核')
     expect(wrapper.text()).toContain('Mask AP50')
-    expect(wrapper.text()).toContain('88.86%')
+    expect(wrapper.text()).toContain(
+      `${metrics.accuracy_onnx_3seed.mask_AP50_mean.toFixed(2)}%`,
+    )
+    expect(wrapper.text()).toContain('T10 valid 247 张，实验室口径，非现场验收')
+    expect(wrapper.text()).toContain(`${metrics.latency.P50_ms.segment_sum.toFixed(2)} ms 为`)
+    expect(wrapper.text()).not.toContain('本次请求实测')
+    expect(wrapper.text()).toContain(metrics.model.sha256.slice(0, 12))
     expect(wrapper.findAll('[data-test="instance-row"]')).toHaveLength(1)
     expect(wrapper.text()).toContain('0.912')
-    expect(wrapper.text()).toContain('实验室验证集口径')
     wrapper.unmount()
   })
 
@@ -128,6 +134,21 @@ describe('病害识别页面', () => {
 
     expect(wrapper.text()).toContain('图片超过 10 MiB 上限')
     expect(wrapper.text()).toContain('trace-01')
+    wrapper.unmount()
+  })
+
+  it('调整置信度阈值后旧结果失效，避免不同口径混用', async () => {
+    vi.mocked(recognizeImage).mockResolvedValue(response())
+    const wrapper = mount(RecognitionView)
+    await choose(wrapper, imageFile())
+    await wrapper.get('[data-test="recognize-submit"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-test="instance-row"]')).toHaveLength(1)
+
+    await wrapper.get('[data-test="conf-input"]').setValue('0.5')
+    await flushPromises()
+    expect(wrapper.findAll('[data-test="instance-row"]')).toHaveLength(0)
+    expect(wrapper.text()).toContain('尚未执行识别')
     wrapper.unmount()
   })
 

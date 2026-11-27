@@ -182,3 +182,36 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 - `ruff`：All checks passed；`mypy`：23 个源文件无问题。
 - 前端 `vue-tsc`、`vitest`（81 个测试）、`vite build` 均通过。
 - 说明：启动预热只针对默认 CPU；显式请求其他设备时由注册表按设备再创建一次会话。
+
+## 2026-11-27：页面指标改为读取数据文件（第三步）
+
+### 需求
+
+- 病害识别页面的指标只能来自 `assets/gadaseg/metrics.json`，并标明：
+  - “T10 valid 247 张，实验室口径，非现场验收”；
+  - “6.76 ms 为 RTX 4090 上的分段和”。
+- CPU 与浏览器延迟没有实测，页面不得展示。
+- 补组件测试：上传状态、错误展示、阈值过滤、坐标换算。
+
+### 改动
+
+- `frontend/src/views/RecognitionView.vue`：
+  - 直接导入 `assets/gadaseg/metrics.json`，均值、3 seed 单值、valid 张数、分段耗时、参数量、GFLOPs、SHA 前缀均从文件读取。
+  - 删除“本次请求实测（CPU）”耗时块及对应样式，页面不再出现 CPU/浏览器延迟。
+  - 保留固定提示“置信度不是结构安全概率，结果需人工复核”。
+- `frontend/src/api/client.ts`：补充 `OPENCV_NOT_INSTALLED` 的前端错误文案。
+- `frontend/tests/RecognitionView.spec.ts`：断言指标来自 JSON；新增“修改阈值后旧结果失效”用例；断言页面不出现“本次请求实测”。
+- `README.md`：说明页面指标来源与不展示 CPU 延迟。
+
+### 验证
+
+- `vue-tsc`：通过。
+- `vitest`：16 个文件、82 个测试通过（RecognitionView 5 个）。
+- `vite build`：通过；仅有既有的大 chunk 提示。
+- 浏览器实测（822×772）：指标卡显示 `Mask AP50 88.86%`、3 seed `88.80 / 89.85 / 87.94`、`T10 valid 247 张，实验室口径，非现场验收`、`6.76 ms 为 NVIDIA GeForce RTX 4090 上的分段和`；页面不存在“本次请求实测”；刷新后控制台无报错。
+- 启动日志确认模型在 `Application startup complete` 之前加载完成（`model_loaded`）。
+
+### 未完成 / 待确认
+
+- 桌面宽屏布局仍受内置浏览器 822px 视口限制，未做可视化验证。
+- 页面显示的 3 seed 单值为 ONNX 评价；指标文件 note 中的 PyTorch 均值为 88.86（87.94—89.86），页面未混用两个范围。

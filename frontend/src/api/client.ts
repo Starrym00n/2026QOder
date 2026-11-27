@@ -143,6 +143,7 @@ export function describeError(code: string, status: number): string {
     DEVICE_INVALID: '计算设备标识无效',
     ONNXRUNTIME_NOT_INSTALLED: '服务端缺少 onnxruntime 运行时',
     NUMPY_NOT_INSTALLED: '服务端缺少 numpy 运行时',
+    OPENCV_NOT_INSTALLED: '服务端缺少 OpenCV 运行时',
     MODEL_NOT_READY: '推理模型尚未就绪',
     INFERENCE_PARAMETER_INVALID: '推理参数超出允许范围',
     INFERENCE_FAILED: '推理执行失败，请使用请求追踪 ID 排查',

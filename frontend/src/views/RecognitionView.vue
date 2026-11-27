@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import RecognitionOverlay from '@/components/RecognitionOverlay.vue'
 import { classColor } from '@/lib/inferenceOverlay'
 import { useSessionStore } from '@/stores/session'
+import metrics from '../../../assets/gadaseg/metrics.json'
 
 /**
  * 单图病害识别：上传 → 同步推理 → 掩膜与框叠加 → 实例表。
@@ -58,13 +59,17 @@ const classSummary = computed(() => {
   }
   return [...summary.values()].sort((left, right) => left.id - right.id)
 })
-const timingEntries = computed(() => {
-  const timings = result.value?.timings_ms ?? {}
-  const order = ['preprocess', 'forward', 'postprocess', 'total']
-  return order
-    .filter((key) => typeof timings[key] === 'number')
-    .map((key) => ({ key, value: timings[key] ?? 0 }))
-})
+const accuracyMean = metrics.accuracy_onnx_3seed.mask_AP50_mean.toFixed(2)
+const seedScores = metrics.accuracy_onnx_3seed.mask_AP50_each
+  .map((value) => value.toFixed(2))
+  .join(' / ')
+const validCount = Number(metrics.scope.match(/valid (\d+) 张/)?.[1] ?? 0)
+const scopeText = `T10 valid ${validCount} 张，实验室口径，非现场验收`
+const latencyValue = metrics.latency.P50_ms.segment_sum.toFixed(2)
+const latencyDevice = metrics.latency.device
+const paramsMillions = (metrics.model.params / 1_000_000).toFixed(2)
+const gflops = metrics.model.gflops.toFixed(1)
+const modelShaPrefix = metrics.model.sha256.slice(0, 12)
 
 /** 按 MIME 或扩展名判定上传类型；服务端仍会二次校验内容。 */
 function mediaTypeOf(candidate: File): string {
@@ -136,9 +141,6 @@ function formatMask(instance: InferenceInstance): string {
   return `${instance.mask.width}×${instance.mask.height} @ ${instance.mask.x},${instance.mask.y}`
 }
 
-function formatTiming(value: number): string {
-  return `${value.toFixed(1)} ms`
-}
 
 async function submit(): Promise<void> {
   const current = file.value
@@ -382,34 +384,27 @@ onBeforeUnmount(() => {
         <div class="panel-body metric-body">
           <dl class="metrics">
             <div class="metric">
-              <dt>Mask AP50（T10 valid）</dt>
-              <dd>88.86%</dd>
-              <p>3 seed，范围 87.94–89.86；valid 247 张。</p>
+              <dt>Mask AP50</dt>
+              <dd>{{ accuracyMean }}%</dd>
+              <p>3 seed：{{ seedScores }}，均值 {{ accuracyMean }}；{{ scopeText }}。</p>
             </div>
             <div class="metric">
               <dt>ONNX 延迟</dt>
-              <dd>6.76 ms/张</dd>
-              <p>RTX 4090，batch1，P50，含前后处理。</p>
+              <dd>{{ latencyValue }} ms/张</dd>
+              <p>{{ latencyValue }} ms 为 {{ latencyDevice }} 上的分段和（预处理+前向+后处理）。</p>
             </div>
             <div class="metric">
               <dt>规模</dt>
-              <dd>2.84M 参数 · 9.6 GFLOPs</dd>
+              <dd>{{ paramsMillions }}M 参数 · {{ gflops }} GFLOPs</dd>
               <p>YOLO11n-seg 十类实例分割，opset 17。</p>
             </div>
           </dl>
 
-          <p class="provenance">实验室验证集口径，非现场验收；不展示 test 集结果。</p>
-
-          <div v-if="result" class="timing-block">
-            <h3>本次请求实测（{{ result.device }}）</h3>
-            <ul class="timings">
-              <li v-for="entry in timingEntries" :key="entry.key">
-                <span>{{ entry.key }}</span>
-                <span class="mono">{{ formatTiming(entry.value) }}</span>
-              </li>
-            </ul>
-            <p class="timing-note">单次请求耗时，受本机负载影响，不作为基准。</p>
-          </div>
+          <p class="provenance">{{ scopeText }}；不展示 test 集结果。</p>
+          <p class="model-sha mono">
+            权重 SHA-256 前缀 {{ modelShaPrefix }}
+            <template v-if="result">· 本次加载 {{ result.model_sha256_prefix }}</template>
+          </p>
 
           <p class="license-note">
             模型由 Ultralytics YOLO11 训练并导出（AGPL-3.0），仅用于本次比赛演示；
@@ -818,34 +813,10 @@ onBeforeUnmount(() => {
   line-height: 1.5;
 }
 
-.timing-block {
-  padding-top: 10px;
-  border-top: 1px solid var(--hairline);
-}
-
-.timing-block h3 {
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-
-.timings {
-  list-style: none;
-  display: grid;
-  gap: 3px;
-}
-
-.timings li {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11.5px;
-  color: var(--ink-secondary);
-}
-
-.timing-note {
-  margin-top: 6px;
+.model-sha {
   font-size: 10.5px;
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .license-note {
