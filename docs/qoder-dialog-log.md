@@ -69,3 +69,63 @@
 - 运行命令与结果：见上一条
 - 提交：`03daf60`、`e2d97f1`、`6775009`
 - 未完成/待确认：如需掩膜形状逐像素校验，需要用户重新生成带掩膜的参照数据。
+
+### 2026-11-27 23:20 修复代码审查的 3 个重要问题
+
+- 用户原文：
+
+> 【任务】修复代码审查发现的 3 个重要问题。每个问题单独提交，修完一个跑一遍验证再修下一个。先读 AGENTS.md 和 .qoder/rules/contest.md，遵守其中所有约束（验证复用 ICT 环境，不装依赖，对话日志照常追加）。
+>
+> 【问题 1（已在浏览器确认）：掩膜被画成实心矩形】
+> - 现象：识别页每个实例都是一整块色块填满外接框，看不出病害形状。实测第一个实例的掩膜 PNG（152×287）透明像素数为 0，背景是不透明的黑色。
+> - 原因：src/xunzheng_inference/adapters/onnx_seg.py 第 227 行把掩膜转成 1-bit（mode "1"）PNG，这种格式没有透明通道；而 frontend/src/components/RecognitionOverlay.vue 第 86 行用 globalCompositeOperation='source-in' 按透明度上色，所以整个矩形都被涂上了颜色。
+> - 修法（二选一，说明理由）：
+>   A. 后端输出带透明度的掩膜（如 mode "LA"，前景 alpha=255、背景 alpha=0），前端逻辑不用改；
+>   B. 后端保持不变，前端先把亮度转成 alpha 再上色。
+>   倾向 A，让接口契约本身就表达"哪些像素属于实例"；同步更新接口文档和 TS 类型注释。
+> - 测试：
+>   - 后端：断言返回的掩膜 PNG 中，背景像素 alpha 为 0、前景像素 alpha 为 255，且前景像素数等于原来的 mask 面积。
+>   - 前端：给叠加逻辑补一个单元测试（可以把"掩膜 → 着色"抽成纯函数来测）。
+> - 参照对比测试（tests/test_gadaseg_reference.py）必须仍然 59/59 通过。
+>
+> 【问题 2：缺模型或启动目录不对时，整个后端起不来】
+> - 原因：src/xunzheng_backend/app.py 第 47–49 行用相对路径 "models/gadaseg-t10-r800.onnx"，第 66 行在启动阶段调用 warmup()，模型不存在就抛 MODEL_UNAVAILABLE，健康检查和训练接口也一起不可用。create_app 的文档注释还写着"不在启动时加载模型"，与实际行为矛盾。
+> - 修法：
+>   - 模型路径改为相对仓库根目录解析，或从配置/环境变量读取（默认值仍指向 models/gadaseg-t10-r800.onnx），不再依赖启动时所在的目录；
+>   - 预热失败只记录结构化日志（稳定错误码，不写路径），服务照常启动，推理接口按原有映射返回 503；
+>   - 修正相关文档注释。
+> - 测试：
+>   - 模型文件不存在时，应用能启动，/health 返回 200，推理接口返回 503 和对应的 error_code；
+>   - 从其他工作目录启动时，仍能找到模型。
+>
+> 【问题 3：大图或低阈值会长时间占住推理锁】
+> - 原因：
+>   - _upsample_mask（onnx_seg.py 第 268 行）对每个实例都把掩膜放大到原图分辨率再裁剪。原图最大 4000 万像素，一张 float32 掩膜就约 160 MB，最多要做 300 次。
+>   - 接口允许 conf 低至 0.001（app.py 第 145 行），会有上万个候选框进入 Python 逐个循环的 NMS。
+>   - 这些步骤都在 InferenceWorker 的全局锁内执行。
+> - 修法：
+>   - 只在外接框区域内放大和二值化掩膜，算法要与现在等价（同样先去 letterbox 填充、同样双线性插值、同样 logits>0），参照对比必须仍然 59/59；
+>   - 在 gadaseg.py 中用具名常量重新给出接口允许的最低 conf 和最大像素数，并说明取值理由（展示用默认值仍为 0.25；评测口径 0.001 不应对外开放，除非你能说明理由）。
+> - 测试：
+>   - 构造一张大图（如 6000×6000）加多实例的合成场景，记录修改前后的耗时和峰值内存，写进 docs/qoder-process.md；
+>   - 结果要与修改前一致。
+>
+> 【可选：时间充裕再做，每项单独提交】
+> - 把 app.py 第 152 行的 decode_upload 也放进线程池执行，不在事件循环线程上解码大图。
+> - 改为先用未裁剪的框做 NMS、再裁剪，和 Ultralytics 的顺序保持一致。
+> - decode_predictions（约 90 行）拆成候选筛选、NMS、掩膜构建几个函数；RecognitionView.vue（856 行）把上传区和阈值区拆成组件。不改行为，拆完后测试全部通过。
+>
+> 【约束】
+> - 不改 tests/reference/ 和 assets/gadaseg/ 下的数据，不往 ICT 环境装任何东西，不做 Qoder Sites 部署。
+> - 不得通过放宽阈值或删除断言来让测试通过。
+> - 每一步结束都运行 AGENTS.md 第 5 节的全部验证，参照测试要设置 GADASEG_REF_IMAGES 跑真实对比。
+>
+> 【交付】
+> 每个问题分别给出：根因确认、改动文件、提交哈希、测试输出（通过/跳过/失败数）、参照对比结果。问题 3 附上修改前后的耗时和内存数据。最后列出未完成项。
+
+- 模式：Agent
+- 执行摘要：按三个问题分别提交。问题 1 选 A，在响应层把内部二值掩膜编码为 LA PNG，前端用 `maskTint` 纯函数按 alpha 着色；问题 2 把模型路径改为仓库根目录解析并支持 `XUNZHENG_MODEL_PATH`，预热失败只写结构化日志；问题 3 用 `warpAffine` 只在框内按全局网格上采样，并把接口 conf 下限设为 0.05、像素上限具名化。
+- 改动文件：`src/xunzheng_inference/adapters/onnx_seg.py`、`src/xunzheng_inference/gadaseg.py`、`src/xunzheng_backend/{app,inference}.py`、`frontend/src/{api/types,lib/inferenceOverlay}.ts`、`frontend/src/components/RecognitionOverlay.vue`、`frontend/src/views/RecognitionView.vue`、`tests/{test_inference_api,test_onnx_seg}.py`、`frontend/tests/{RecognitionView,recognitionOverlay}.spec.ts`、`README.md`、`docs/qoder-process.md`
+- 运行命令与结果：每个问题后均跑后端 `pytest` / `ruff` / `mypy`、参照测试（6 passed）、前端 `vue-tsc` / `vitest`（最终 84 passed）/ `vite build`。最终后端 71 passed / 9 skipped；参照 59/59；6000²/30 实例掩膜基准 1171.9 ms/258.2 MB → 138.7 ms/107.6 MB。
+- 提交：`90ba9cd`、`dd8d04a`、`18b13cd`
+- 未完成/待确认：参照无掩膜像素，无法逐像素验证形状；6000×6000 ROI 与整图上采样存在固定点插值边界差异（面积差 0.011%，参照 0.00%）；全画幅框仍分配整图大小掩膜；NMS 未替换为 C++/向量化实现。
