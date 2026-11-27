@@ -1,0 +1,93 @@
+# Qoder 开发过程记录
+
+本文件只记录在 Qoder 中实际发生的比赛期操作，用于天池作品帖“怎么用 Qoder 做出来的”。赛前已有基础见 `README.md` 的来源说明。
+
+## 2026-11-27：接入 GadaSeg-R@800 单图推理闭环
+
+### 需求
+
+- 接入 T10 最佳模型 GadaSeg-R@800（YOLO11n-seg，十类实例分割，ONNX opset 17）。
+- 打通“上传/选择图片 → 推理 → 掩膜与框叠加显示”的最小闭环。
+- 不新增训练；权重只在 SHA-256 核对后使用。
+
+### 先核对的事实
+
+- 实际 ONNX 签名：输入 `images` `[1, 3, 800, 800]` float32；输出 `output0` `[1, 46, 13125]`、`output1` `[1, 32, 200, 200]`。46 = 4 框 + 10 类 + 32 掩膜系数；13125 = 100² + 50² + 25²。
+- 类别分数已过 sigmoid；模型元数据为 Ultralytics 8.4.115、task=segment、stride=32。
+- 权重 SHA-256：`69bd6bb5e321d0820e2a83bb9ff476c3923d505dd31a60618e006103c1872dbc`。
+- 验证环境：`D:\2026Gadagada\.venv`，Python 3.11.7，onnxruntime 1.32.0（CPU）。
+
+### 关键决策
+
+1. **掩膜用 PNG 而不是多边形**：实例掩膜可能包含孔洞和细裂缝，多边形近似会失真；裁剪到外接框后的 1-bit PNG 体积小，前端按偏移直接绘制。
+2. **原始请求体上传**：接口接收 `image/jpeg`、`image/png` 字节，避免引入 `python-multipart`；服务端限制 10 MiB / 4000 万像素。
+3. **注册表最小扩展**：新增 `register_instance_adapter`，只有显式登记为实例分割的适配器允许 `instance_segmentation` 与 `letterbox`；既有检测/语义分割约束不变。
+4. **独立执行路径**：推理 Worker 由 HTTP 线程池调用，内部加锁串行执行；ONNX 会话按设备缓存，SHA 校验在加载前完成。
+5. **不展示 test 集**：页面只展示给定的 T10 valid 口径与本次请求实测耗时。
+
+### 代码变更
+
+| 提交 | 内容 |
+| --- | --- |
+| `ea6ae13` | `feat(inference)`：ONNX 适配器、letterbox/逐类 NMS/掩膜还原、`gadaseg` 受控注册、注册表实例分割能力、9 个离线测试 |
+| `5e468d5` | `feat(backend)`：`POST /projects/{project_id}/inference`、原始请求体读取、格式/大小/像素校验、线程池执行、13 个接口边界测试 |
+| `d036f6b` | `feat(frontend)`：病害识别页、Canvas 掩膜/框叠加、类别筛选、API 类型与能力登记、7 个前端测试 |
+| 本次文档提交 | 手动核对脚本、README 许可与口径、本记录 |
+
+### 验证结果
+
+后端（在仓库根目录，使用 ICT 环境）：
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+$py = "D:\2026Gadagada\.venv\Scripts\python.exe"
+& $py -m pytest -q -rs -p no:cacheprovider
+& $py -m ruff check --no-cache src tests
+& $py -m mypy src
+```
+
+- `pytest`：63 passed，4 skipped（跳过项均为无 CUDA 的 GPU 用例）。
+- `ruff`：All checks passed。
+- `mypy`：Success: no issues found in 23 source files。
+
+前端（临时链接 ICT `node_modules`，结束后删除链接与 `dist`）：
+
+```powershell
+npm run typecheck
+npm test
+npm run build
+```
+
+- `vue-tsc`：通过。
+- `vitest`：16 个测试文件、81 个测试全部通过。
+- `vite build`：成功；仅有既有的 OverviewView 大 chunk 提示。
+
+真实模型接口烟测（本机 CPU，样图 `frontend/public/optical/concrete-specimen.webp` 转 PNG）：
+
+- 首次请求：HTTP 200，模型加载约 346 ms，推理 `preprocess 17.4 / forward 51.6 / postprocess 20.9 / total 90.3 ms`。
+- 第二次请求：HTTP 200，会话复用，`preprocess 18.9 / forward 53.0 / postprocess 4.9 / total 77.1 ms`。
+- 3 个实例，掩膜为 `1` 模式裁剪 PNG，偏移与原图坐标一致。
+
+浏览器实测（Qoder 内置浏览器，视口 822×772）：
+
+- 设置会话后进入 `/recognition`，上传 2.943 MiB PNG。
+- `POST /api/v1/projects/demo/inference?conf=0.25&device=cpu` 返回 200。
+- 页面显示 3 个实例、掩膜着色与框标签；关闭“掩膜”后图像恢复原色且框保留；控制台无报错。
+- 受内置浏览器不能调整视口限制，桌面宽屏布局未做可视化验证；移动断点已实测。
+
+手动核对脚本：
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+& $py tools/manual_gadaseg_check.py var/ui-specimen.png
+```
+
+- 输出 `var/manual-check/ui-specimen-overlay.png` 与 `ui-specimen.json`。
+- 因仓库内只有 1 张可公开使用的真实样图，未完成“3 张样图”人工核对；脚本支持一次传入多张。
+
+### 未完成 / 待确认
+
+- Qoder Sites 是否支持 Python 后端仍未核实；当前推理接口为本地可运行能力，公网部署方案待实测。
+- 仅 1 张真实样图完成手动画像核对，未凑齐 3 张。
+- 页面“CPU 耗时”是单次请求实测，不是基准；GPU 延迟沿用给定的 RTX 4090 口径。
+- 既有问题（非本次引入）：`ManualView` 引用的 `/manual/*.png` 截图不在仓库；`pyproject.toml` 的 `testpaths` 含不存在的 `tools/dataset/tests`（当前 pytest 不受影响）。

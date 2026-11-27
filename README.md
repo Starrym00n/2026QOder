@@ -13,14 +13,64 @@
 - `third_party/`：第三方代码片段及其许可证原文
 
 模型侧截至 v3.8 收尾及已完成的基线对比，不导出训练脚本、数据、权重或检查点。
-本次比赛期间的新增与包装由 Qoder 完成，过程记录另行补充。
+本次比赛期间新增的单图推理闭环、前端页面与手动核对脚本由 Qoder 完成，过程记录见 `docs/qoder-process.md`。
 
 ## 运行与测试
 
+验证环境与命令以 `AGENTS.md` 第 5 节为准：复用本机 ICT 项目的虚拟环境，不在本仓库安装依赖。
+
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[backend,torch,dev]"
-.\.venv\Scripts\python.exe -m pytest -q
+$env:PYTHONPATH = "$PWD\src"
+$py = "D:\2026Gadagada\.venv\Scripts\python.exe"
+& $py -m pytest -q -rs -p no:cacheprovider
+& $py -m ruff check --no-cache src tests
+& $py -m mypy src
 ```
 
-前端在 `frontend/` 内执行 `npm ci`、`npm test`、`npm run build`。
+前端在 `frontend/` 内临时链接 ICT 的 `node_modules` 后执行 `npm run typecheck`、`npm test`、`npm run build`。
+
+## 病害识别推理（GadaSeg-R@800）
+
+模型为 YOLO11n-seg 十类实例分割，ONNX opset 17，**权重不入库**。部署时放置于：
+
+```text
+models/gadaseg-t10-r800.onnx
+SHA-256 69bd6bb5e321d0820e2a83bb9ff476c3923d505dd31a60618e006103c1872dbc
+```
+
+后端首次推理时把权重复制到 `var/inference` 并校验 SHA-256；不一致直接返回 `503 WEIGHTS_HASH_MISMATCH`，不加载模型。运行时需要 CPU 版 `onnxruntime`（已在验证环境中安装），本仓库不负责安装。
+
+接口采用原始请求体，不引入 `python-multipart`：
+
+```text
+POST /api/v1/projects/{project_id}/inference?conf=0.25&device=cpu
+Authorization: Bearer <token>
+Content-Type: image/jpeg | image/png
+<图片二进制>
+```
+
+- 限制：单张 10 MiB、4000 万像素，仅 JPEG/PNG。
+- 输出：每个实例的 `class_id`、`class_name`、`score`、原图坐标 `bbox`，以及裁剪到外接框的 **1-bit 无损 PNG** 掩膜（base64，附带原图像素偏移 `x/y`）。
+- 掩膜选择 PNG 而非多边形：保留空洞与像素边界，不做轮廓近似；裁剪到框内后体积很小。
+- 推理在事件循环之外的线程池串行执行，ONNX 会话按设备复用；`cuda` 不可用时返回错误，不静默回退 CPU。
+
+手动核对（真实权重、真实样图，不作为 CI）：
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+& $py tools/manual_gadaseg_check.py var/sample-1.png var/sample-2.png var/sample-3.png
+```
+
+脚本先核对 SHA-256，再在 `var/manual-check/` 输出叠加图与不含掩膜字节的 JSON 摘要。
+
+### 展示口径
+
+- Mask AP50：88.86%（3 seed，范围 87.94–89.86；T10 valid 247 张）。
+- ONNX 延迟：6.76 ms/张（RTX 4090，batch1，P50，含前后处理）。
+- 规模：2.84M 参数、9.6 GFLOPs。
+- **实验室验证集口径，非现场验收；不展示 test 集结果。** 页面上的 CPU 耗时仅为本次请求实测，不作为基准。
+
+## 许可
+
+- 推理产物由 Ultralytics YOLO11 训练并导出，Ultralytics 采用 **AGPL-3.0**（https://ultralytics.com/license）。公网部署与分发本服务时须遵守该许可；本仓库不包含训练代码与权重。
+- `third_party/` 中 CGRSeg 为 Apache-2.0（含 SegFormer NVIDIA 许可例外），timm 为 Apache-2.0，许可证原文见 `third_party/`。
