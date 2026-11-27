@@ -42,30 +42,39 @@
 
 ## 5. 验证命令
 
-首次验证前在仓库根目录建立独立虚拟环境（Python 3.11；`.venv/` 已被 Git 忽略，不提交）：
+本仓库**不单独建环境**，验证一律复用本机 ICT 项目（`D:\2026Gadagada`）的已有环境：
+
+- 不在本仓库执行 `python -m venv`、`pip install` 或 `npm ci`，不改用全局 Python。
+- 不向 ICT 环境安装、升级或卸载任何依赖；缺少依赖时停止并告知用户。
+- 不修改 ICT 项目的任何文件。
+
+后端（在本仓库根目录执行）：
 
 ```powershell
-python --version   # 须为 3.11 及以上（pyproject 要求 >=3.11）
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[backend,torch,dev]"
+$env:PYTHONPATH = "$PWD\src"
+$py = "D:\2026Gadagada\.venv\Scripts\python.exe"
+& $py -m pytest -q -rs -p no:cacheprovider
+& $py -m ruff check --no-cache src tests
+& $py -m mypy src
 ```
 
-`.venv` 不存在时先执行上述步骤，不要改用全局 Python 或跳过验证。
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m ruff check src tests
-.\.venv\Scripts\python.exe -m mypy src
-```
+前端（两边 `package-lock.json` 须一致，否则停止并告知用户）。临时链接 ICT 的 `node_modules`，结束后删除链接和 `dist`：
 
 ```powershell
 Push-Location frontend
-npm ci
-npm run typecheck
-npm test
-npm run build
-Pop-Location
+New-Item -ItemType Junction -Path node_modules -Target D:\2026Gadagada\frontend\node_modules | Out-Null
+try {
+    npm run typecheck
+    npm test
+    npm run build
+} finally {
+    (Get-Item node_modules).Delete()   # 只删除链接，不删除 ICT 的依赖
+    if (Test-Path dist) { Remove-Item -Recurse -Force dist }
+    Pop-Location
+}
 ```
+
+删除链接只能用上面的 `.Delete()`，不要对 `node_modules` 使用 `Remove-Item -Recurse`，否则可能删掉 ICT 的依赖。
 
 跳过项（如无 CUDA）和失败项如实报告，不改写为通过。
 
