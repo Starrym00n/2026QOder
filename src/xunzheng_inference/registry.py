@@ -17,11 +17,23 @@ class Registry:
         """分开保存可信工厂、版本清单与按设备复用的实例。"""
         self.storage = storage
         self._factories: dict[str, Callable[[], Adapter]] = {}
+        self._instance_adapters: set[str] = set()
         self._manifests: dict[tuple[str, str], Manifest] = {}
         self._instances: dict[tuple[str, str, str], Adapter] = {}
 
     def register_adapter(self, adapter_id: str, factory: Callable[[], Adapter]) -> None:
         """显式注册可信 Python 代码，不通过导入字符串加载。"""
+        self._register(adapter_id, factory)
+
+    def register_instance_adapter(
+        self, adapter_id: str, factory: Callable[[], Adapter]
+    ) -> None:
+        """注册支持实例分割的适配器，仅其可使用 letterbox 预处理。"""
+        self._register(adapter_id, factory)
+        self._instance_adapters.add(adapter_id)
+
+    def _register(self, adapter_id: str, factory: Callable[[], Adapter]) -> None:
+        """拒绝重复标识，保证同一标识只指向一个可信工厂。"""
         if adapter_id in self._factories:
             raise IntegrationError("ADAPTER_CONFLICT")
         self._factories[adapter_id] = factory
@@ -38,11 +50,13 @@ class Registry:
         manifest = self._manifests.get((request.model_id, request.model_version))
         if manifest is None:
             raise IntegrationError("MODEL_NOT_REGISTERED")
-        if request.task_type == "instance_segmentation":
+        instance_capable = manifest.adapter_id in self._instance_adapters
+        if request.task_type == "instance_segmentation" and not instance_capable:
             raise IntegrationError("TASK_NOT_SUPPORTED")
         if request.task_type != manifest.task_type:
             raise IntegrationError("MODEL_TASK_MISMATCH")
-        if manifest.preprocessing.get("mode") != "whole_image":
+        supported = {"whole_image", "letterbox"} if instance_capable else {"whole_image"}
+        if manifest.preprocessing.get("mode") not in supported:
             raise IntegrationError("PREPROCESSING_NOT_SUPPORTED")
         return manifest.model_copy(deep=True)
 
