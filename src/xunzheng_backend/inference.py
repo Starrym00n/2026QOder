@@ -26,6 +26,8 @@ from xunzheng_inference.gadaseg import (
     ADAPTER_ID,
     CLASSES,
     MAX_DET,
+    MAX_IMAGE_PIXELS,
+    MIN_DISPLAY_CONF,
     MODEL_ID,
     MODEL_VERSION,
     NMS_IOU,
@@ -36,7 +38,6 @@ from xunzheng_inference.registry import Registry
 from xunzheng_inference.storage import LocalStorage
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
-MAX_IMAGE_PIXELS = 40_000_000
 ALLOWED_CONTENT_TYPES = frozenset({"image/jpeg", "image/jpg", "image/png"})
 
 
@@ -82,7 +83,7 @@ class InferenceResponse(StrictContract):
     model_sha256_prefix: str = Field(pattern=r"^[a-f0-9]{12}$")
     device: Device
     image: InferenceImage
-    conf: float = Field(gt=0, le=1)
+    conf: float = Field(ge=MIN_DISPLAY_CONF, le=1)
     iou: float = Field(gt=0, lt=1)
     max_det: int = Field(ge=1)
     instances: list[InstancePayload] = Field(default_factory=list)
@@ -122,6 +123,8 @@ class InferenceWorker:
 
     def infer(self, image: Image.Image, conf: float, device: str) -> InferenceResponse:
         """串行执行一次推理，并把实例掩膜编码为 base64 PNG。"""
+        if not MIN_DISPLAY_CONF <= conf <= 1:
+            raise IntegrationError("INFERENCE_PARAMETER_INVALID")
         try:
             TypeAdapter(Device).validate_python(device)
         except ValueError as exc:

@@ -3,6 +3,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import pytest
 from PIL import Image
@@ -10,6 +11,8 @@ from PIL import Image
 from xunzheng_inference.adapters.onnx_seg import (
     LetterboxMeta,
     YoloSegOnnxAdapter,
+    _mask_content_bounds,
+    _upsample_mask,
     decode_predictions,
     letterbox_image,
     nms_per_class,
@@ -108,6 +111,41 @@ def test_decode_filters_by_confidence_and_caps_detections():
     assert len(high) == 2
     low = decode_predictions(output0, output1, meta, (800, 800), CLASS_COUNT, 0.99, 0.7, 300)
     assert low == []
+
+
+def test_region_upsample_matches_full_resize_on_linear_logits():
+    """线性 logits 下 ROI 与整图结果只允许固定点插值的边界级差异。"""
+    size = 6000
+    yy, xx = np.mgrid[0:200, 0:200]
+    logits = (xx + yy - 150).astype(np.float32)
+    bounds = _mask_content_bounds(200, 200, size, size)
+    content = logits[bounds[0] : bounds[1], bounds[2] : bounds[3]]
+    full = cv2.resize(content, (size, size), interpolation=cv2.INTER_LINEAR) > 0
+    box = (500, 600, 2500, 2200)
+    region = _upsample_mask(logits, bounds, (size, size), box)
+    reference = full[box[1] : box[3], box[0] : box[2]]
+    intersection = np.count_nonzero(reference & region)
+    union = np.count_nonzero(reference | region)
+    assert intersection / union >= 0.998
+    assert abs(int(region.sum()) - int(reference.sum())) / max(int(reference.sum()), 1) <= 0.002
+
+
+def test_region_upsample_keeps_area_and_shape_on_large_noise():
+    """6000×6000 噪声下 ROI 与整图结果仅有边界级差异。"""
+    size = 6000
+    rng = np.random.default_rng(7)
+    logits = rng.normal(0, 1, (200, 200)).astype(np.float32)
+    bounds = _mask_content_bounds(200, 200, size, size)
+    content = logits[bounds[0] : bounds[1], bounds[2] : bounds[3]]
+    full = cv2.resize(content, (size, size), interpolation=cv2.INTER_LINEAR) > 0
+    box = (300, 400, 3300, 2900)
+    region = _upsample_mask(logits, bounds, (size, size), box)
+    reference = full[box[1] : box[3], box[0] : box[2]]
+    intersection = np.count_nonzero(reference & region)
+    union = np.count_nonzero(reference | region)
+    assert union > 0
+    assert intersection / union >= 0.98
+    assert abs(int(region.sum()) - int(reference.sum())) / max(int(reference.sum()), 1) <= 0.001
 
 
 def test_signature_mismatch_is_rejected():

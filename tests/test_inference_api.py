@@ -144,7 +144,19 @@ def test_inference_rejects_broken_and_empty_images(backend):
 def test_inference_rejects_invalid_query_parameters(backend):
     client, _ = backend
     assert client.post(f"{URL}?conf=0", headers=_headers(), content=_png()).status_code == 422
+    assert client.post(f"{URL}?conf=0.001", headers=_headers(), content=_png()).status_code == 422
+    assert client.post(f"{URL}?conf=0.05", headers=_headers(), content=_png()).status_code == 200
     assert client.post(f"{URL}?device=gpu", headers=_headers(), content=_png()).status_code == 422
+
+
+def test_worker_rejects_conf_below_display_floor(tmp_path):
+    """评测口径 0.001 不通过接口下限，也不允许直接调用 Worker 绕过。"""
+    worker = InferenceWorker(tmp_path / "runtime", tmp_path / "missing.onnx")
+    try:
+        with pytest.raises(IntegrationError, match="INFERENCE_PARAMETER_INVALID"):
+            worker.infer(Image.new("RGB", (8, 8)), 0.001, "cpu")
+    finally:
+        worker.close()
 
 
 def test_inference_maps_domain_and_internal_errors(backend):

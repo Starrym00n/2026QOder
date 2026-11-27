@@ -32,8 +32,9 @@ const showMasks = ref(true)
 const showBoxes = ref(true)
 let controller: AbortController | null = null
 
+const MIN_CONF = 0.05
 const confValid = computed(
-  () => Number.isFinite(conf.value) && conf.value >= 0.001 && conf.value <= 1,
+  () => Number.isFinite(conf.value) && conf.value >= MIN_CONF && conf.value <= 1,
 )
 const fileSize = computed(() => {
   const bytes = file.value?.size ?? 0
@@ -233,7 +234,7 @@ onBeforeUnmount(() => {
                 v-model.number="conf"
                 data-test="conf-input"
                 type="number"
-                min="0.001"
+                min="0.05"
                 max="1"
                 step="0.01"
               />
@@ -260,7 +261,7 @@ onBeforeUnmount(() => {
           </div>
 
           <p class="hint">
-            展示默认 conf 0.25；0.001 仅用于评测口径，不作为展示默认值。修改阈值会清空旧结果。
+            展示默认 conf 0.25；接口下限 0.05。评测口径 0.001 仅用于离线评价，不对外开放。修改阈值会清空旧结果。
           </p>
 
           <button

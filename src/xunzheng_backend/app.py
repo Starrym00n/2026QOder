@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from xunzheng_inference.errors import IntegrationError
-from xunzheng_inference.gadaseg import DEFAULT_CONF
+from xunzheng_inference.gadaseg import DEFAULT_CONF, MIN_DISPLAY_CONF
 from xunzheng_inference.logging_config import configure_logging, emit
 from xunzheng_inference.settings import Settings
 
@@ -169,7 +169,7 @@ async def infer_image(
     project_id: str,
     request: Request,
     worker: InferenceDep,
-    conf: Annotated[float, Query(ge=0.001, le=1.0)] = DEFAULT_CONF,
+    conf: Annotated[float, Query(ge=MIN_DISPLAY_CONF, le=1.0)] = DEFAULT_CONF,
     device: Annotated[str, Query(pattern=r"^(cpu|cuda(:[0-9]+)?)$")] = "cpu",
 ) -> InferenceResponse:
     """对单张 JPEG/PNG 同步推理，返回原图坐标的实例框与裁剪掩膜。"""

@@ -212,6 +212,7 @@ def decode_predictions(
     prototypes = output1[0].reshape(32, -1)
     logits = coefficients @ prototypes
     masks = logits.reshape(-1, output1.shape[2], output1.shape[3])
+    bounds = _mask_content_bounds(output1.shape[2], output1.shape[3], width, height)
     instances: list[MaskInstance] = []
     for index in range(len(keep)):
         x1 = max(0, int(np.ceil(restored[index, 0])))
@@ -220,11 +221,12 @@ def decode_predictions(
         y2 = min(height, int(np.ceil(restored[index, 3])))
         if x2 <= x1 or y2 <= y1:
             continue
-        binary = _upsample_mask(masks[index], width, height)
-        crop = binary[y1:y2, x1:x2]
-        if not crop.any():
+        binary = _upsample_mask(
+            masks[index], bounds, (width, height), (x1, y1, x2, y2)
+        )
+        if not binary.any():
             continue
-        mask_image = Image.fromarray((crop.astype(np.uint8) * 255)).convert(
+        mask_image = Image.fromarray((binary.astype(np.uint8) * 255)).convert(
             "1", dither=Image.Dither.NONE
         )
         instances.append(
@@ -246,15 +248,10 @@ def decode_predictions(
     return instances
 
 
-def _upsample_mask(logits: Any, width: int, height: int) -> Any:
-    """按 Ultralytics `scale_masks` 语义还原单实例二值掩膜。
-
-    先去 letterbox 填充，再双线性上采样到原图尺寸，最后按 logits > 0
-    二值化；等价于 sigmoid > 0.5，但避免先阈值后缩放造成面积偏差。
-    """
-    cv2 = require_opencv()
-    np = require_numpy()
-    proto_height, proto_width = logits.shape
+def _mask_content_bounds(
+    proto_height: int, proto_width: int, width: int, height: int
+) -> tuple[int, int, int, int]:
+    """按 Ultralytics `scale_masks` 语义去掉 letterbox 填充，返回内容区域。"""
     gain = min(proto_height / height, proto_width / width)
     pad_width = proto_width - round(width * gain)
     pad_height = proto_height - round(height * gain)
@@ -262,11 +259,45 @@ def _upsample_mask(logits: Any, width: int, height: int) -> Any:
     left = round(pad_width / 2 - 0.1)
     bottom = proto_height - round(pad_height / 2 + 0.1)
     right = proto_width - round(pad_width / 2 + 0.1)
+    return top, bottom, left, right
+
+
+def _upsample_mask(
+    logits: Any,
+    bounds: tuple[int, int, int, int],
+    image_size: tuple[int, int],
+    box: tuple[int, int, int, int],
+) -> Any:
+    """只在外接框内按全局双线性网格还原掩膜。
+
+    目标框对应原图上采样后的子网格；用仿射变换只采样该区域，
+    与“整图 resize 后裁框”共用同一坐标映射，但输出缓冲按框大小分配。
+    阈值仍是 logits > 0（等价 sigmoid > 0.5）。
+    """
+    cv2 = require_opencv()
+    np = require_numpy()
+    top, bottom, left, right = bounds
     content = logits[top:bottom, left:right]
-    if content.size == 0:
+    width, height = image_size
+    x1, y1, x2, y2 = box
+    box_width, box_height = x2 - x1, y2 - y1
+    if content.size == 0 or box_width <= 0 or box_height <= 0:
         raise IntegrationError("IMAGE_INVALID")
-    resized = cv2.resize(
-        content.astype(np.float32), (width, height), interpolation=cv2.INTER_LINEAR
+    scale_x = content.shape[1] / width
+    scale_y = content.shape[0] / height
+    matrix = np.array(
+        [
+            [scale_x, 0, (x1 + 0.5) * scale_x - 0.5],
+            [0, scale_y, (y1 + 0.5) * scale_y - 0.5],
+        ],
+        dtype=np.float32,
+    )
+    resized = cv2.warpAffine(
+        content,
+        matrix,
+        (box_width, box_height),
+        flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
+        borderMode=cv2.BORDER_REPLICATE,
     )
     return resized > 0
 

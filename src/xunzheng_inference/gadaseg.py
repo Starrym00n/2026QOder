@@ -26,9 +26,16 @@ CLASSES: dict[int, str] = {
 INPUT_SIZE = 800
 PAD_VALUE = 114
 DEFAULT_CONF = 0.25
+# 评测口径仅用于离线评价；0.001 会产生大量低分候选，不对外开放。
 EVAL_CONF = 0.001
+# 展示/接口允许的最低置信度：低于 0.05 的结果噪声显著、展示价值低，
+# 并会让候选框与 NMS 时间急剧增加。
+MIN_DISPLAY_CONF = 0.05
 NMS_IOU = 0.7
 MAX_DET = 300
+# 单图像素上限：40MP（如 8000×5000）覆盖常见桥检相机照片，
+# 同时限制解码与单实例掩膜的内存占用。
+MAX_IMAGE_PIXELS = 40_000_000
 
 
 def build_manifest(weights_file_id: str) -> Manifest:

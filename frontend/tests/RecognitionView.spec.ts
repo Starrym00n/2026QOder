@@ -137,6 +137,16 @@ describe('病害识别页面', () => {
     wrapper.unmount()
   })
 
+  it('置信度输入下限与接口一致，低于下限不可提交', async () => {
+    const wrapper = mount(RecognitionView)
+    const input = wrapper.get('[data-test="conf-input"]')
+    expect(input.attributes('min')).toBe('0.05')
+    await choose(wrapper, imageFile())
+    await input.setValue('0.01')
+    expect(wrapper.get('[data-test="recognize-submit"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
   it('调整置信度阈值后旧结果失效，避免不同口径混用', async () => {
     vi.mocked(recognizeImage).mockResolvedValue(response())
     const wrapper = mount(RecognitionView)

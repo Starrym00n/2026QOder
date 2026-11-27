@@ -49,7 +49,7 @@ Content-Type: image/jpeg | image/png
 <图片二进制>
 ```
 
-- 限制：单张 10 MiB、4000 万像素，仅 JPEG/PNG。
+- 限制：单张 10 MiB、4000 万像素（`MAX_IMAGE_PIXELS`），仅 JPEG/PNG；接口置信度下限 `0.05`（`MIN_DISPLAY_CONF`），评测口径 `0.001` 仅用于离线评价。
 - 输出：`model_id`、权重 SHA-256 前 12 位、图片宽高；每个实例的 `class_id`、`class_name`、`score`、原图坐标 `bbox`，以及裁剪到外接框的 **LA 无损 PNG** 掩膜（base64，附带原图像素偏移 `x/y`）。背景 alpha=0、前景 alpha=255。
 - 掩膜选择带透明通道的 PNG 而非多边形：保留空洞与像素边界、不做轮廓近似，前端可直接按 alpha 上色而不会把外接框填成实心矩形。
 - 推理在事件循环之外的线程池串行执行，ONNX 会话按设备复用；`cuda` 不可用时返回错误，不静默回退 CPU。
