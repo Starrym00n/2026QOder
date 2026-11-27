@@ -70,6 +70,8 @@ export interface InferenceResponse {
   readonly schema_version: '1.0'
   readonly model_id: string
   readonly model_version: string
+  /** 权重 SHA-256 前 12 位，便于核对加载的模型。 */
+  readonly model_sha256_prefix: string
   readonly device: string
   readonly image: { readonly width: number; readonly height: number }
   readonly conf: number

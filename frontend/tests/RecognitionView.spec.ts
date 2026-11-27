@@ -18,6 +18,7 @@ function response(): InferenceResponse {
     schema_version: '1.0',
     model_id: 'gadaseg-t10-r800',
     model_version: 't10-r800',
+    model_sha256_prefix: '69bd6bb5e321',
     device: 'cpu',
     image: { width: 16, height: 12 },
     conf: 0.25,

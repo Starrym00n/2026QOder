@@ -63,6 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger = configure_logging(Settings(root=app.state.training.root.parent))
     handlers = logger.handlers[:]
     try:
+        app.state.inference.warmup()
         yield
     finally:
         app.state.inference.close()

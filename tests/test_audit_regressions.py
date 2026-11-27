@@ -9,6 +9,7 @@ import torch
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from tests.fixtures.inference import StubInference
 from tests.fixtures.networks import TinyTrainingAdapter
 from xunzheng_backend.app import create_app
 from xunzheng_backend.training import Recipe, TrainingRequest, TrainingService
@@ -42,7 +43,7 @@ def test_worker_accepts_frozen_parameters(tmp_path):
 
 def test_http_failure_uses_registered_log_event(tmp_path):
     """真实500响应的日志保持stage_failed，而不是被降级为diagnostic。"""
-    app = create_app(TrainingService(tmp_path / "training"))
+    app = create_app(TrainingService(tmp_path / "training"), inference=StubInference())
 
     @app.get("/synthetic-failure")
     def fail():
@@ -60,7 +61,9 @@ def test_http_failure_uses_registered_log_event(tmp_path):
 
 def test_route_errors_keep_contract(tmp_path):
     """路由级错误也应带稳定错误码和一致的请求标识。"""
-    with TestClient(create_app(TrainingService(tmp_path / "training"))) as client:
+    with TestClient(
+        create_app(TrainingService(tmp_path / "training"), inference=StubInference())
+    ) as client:
         for method, path, status, code in (
             ("GET", "/missing", 404, "ROUTE_NOT_FOUND"),
             ("POST", "/api/v1/health", 405, "METHOD_NOT_ALLOWED"),

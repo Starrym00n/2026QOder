@@ -6,6 +6,7 @@ import pytest
 import torch
 from fastapi.testclient import TestClient
 
+from tests.fixtures.inference import StubInference
 from tests.fixtures.networks import TinyTrainingAdapter
 from xunzheng_backend.app import create_app
 from xunzheng_backend.training import Recipe, TrainingPlan, TrainingService
@@ -33,7 +34,9 @@ def backend(tmp_path):
         "tiny", "tiny", "v1", frozenset({"p1"}), frozenset({"data"}), TinyTrainingAdapter, batches
     )
     service = TrainingService(tmp_path / "training", (recipe,))
-    with TestClient(create_app(service, TOKEN, frozenset({"p1"}))) as client:
+    with TestClient(
+        create_app(service, TOKEN, frozenset({"p1"}), StubInference())
+    ) as client:
         yield client, service
 
 
@@ -86,7 +89,9 @@ def test_auth_scope_and_validation(backend):
 def test_projects_environment_trims_whitespace(monkeypatch, tmp_path):
     """环境白名单忽略分隔符周围的空白，并拒绝未知项目。"""
     monkeypatch.setenv("XUNZHENG_PROJECTS", " p1, , p2 ")
-    with TestClient(create_app(TrainingService(tmp_path / "training"), TOKEN)) as client:
+    with TestClient(
+        create_app(TrainingService(tmp_path / "training"), TOKEN, inference=StubInference())
+    ) as client:
         url = "/api/v1/projects/{}/training-recipes"
         assert client.get(url.format("p2"), headers=HEADERS).status_code == 200
         denied = client.get(url.format("p3"), headers=HEADERS)
@@ -97,7 +102,9 @@ def test_projects_environment_trims_whitespace(monkeypatch, tmp_path):
 def test_auth_unconfigured(monkeypatch, tmp_path):
     """未配置认证时只允许公开健康检查。"""
     monkeypatch.delenv("XUNZHENG_API_TOKEN", raising=False)
-    with TestClient(create_app(TrainingService(tmp_path / "training"))) as client:
+    with TestClient(
+        create_app(TrainingService(tmp_path / "training"), inference=StubInference())
+    ) as client:
         assert client.get("/api/v1/health").status_code == 200
         assert client.get("/api/v1/projects/p1/training-recipes").status_code == 503
 

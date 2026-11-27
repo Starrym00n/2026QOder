@@ -158,3 +158,27 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 
 - 参照缺少掩膜像素，无法逐像素验证掩膜形状；如需要，用户可重新生成带掩膜的参照数据。
 - 本次只覆盖 640×640 方形图；非方形图的 letterbox 去填充逻辑已按 `scale_masks` 语义实现，但尚未有参照数据验证。
+
+## 2026-11-27：推理接口补齐 SHA 与启动预热（第二步）
+
+### 需求
+
+- 响应增加模型 SHA-256 前 12 位。
+- ONNX 会话改为应用启动时创建一次；CPU 为默认设备，指定设备不可用直接报错。
+- 测试继续使用打桩会话，不加载真实权重。
+
+### 改动
+
+- `src/xunzheng_backend/inference.py`：响应新增 `model_sha256_prefix`；`InferenceWorker.warmup()` 在启动时加载默认 CPU 会话并注册权重。
+- `src/xunzheng_backend/app.py`：lifespan 启动阶段调用 `warmup()`，失败则阻止启动；关闭阶段释放会话。
+- `tests/fixtures/inference.py`：新增 `StubInference`，供不涉及推理的既有测试注入。
+- `tests/test_backend.py`、`tests/test_audit_regressions.py`：所有进入 lifespan 的测试改用 `StubInference`，避免加载真实权重。
+- `tests/test_inference_api.py`：打桩会话增加 `warmup`，断言启动已预热、响应含 SHA 前缀。
+- `frontend/src/api/types.ts`：同步 `model_sha256_prefix` 字段。
+
+### 验证
+
+- 后端 `pytest`：64 passed，9 skipped（5 个参照用例因未设图片目录跳过，4 个 CUDA 用例跳过）。
+- `ruff`：All checks passed；`mypy`：23 个源文件无问题。
+- 前端 `vue-tsc`、`vitest`（81 个测试）、`vite build` 均通过。
+- 说明：启动预热只针对默认 CPU；显式请求其他设备时由注册表按设备再创建一次会话。

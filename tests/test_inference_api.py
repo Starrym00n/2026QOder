@@ -20,7 +20,13 @@ from xunzheng_backend.inference import (
 )
 from xunzheng_backend.training import TrainingService
 from xunzheng_inference.errors import IntegrationError
-from xunzheng_inference.gadaseg import MAX_DET, MODEL_ID, MODEL_VERSION, NMS_IOU
+from xunzheng_inference.gadaseg import (
+    MAX_DET,
+    MODEL_ID,
+    MODEL_VERSION,
+    NMS_IOU,
+    WEIGHTS_SHA256,
+)
 
 TOKEN = "test-operator-token"
 URL = "/api/v1/projects/p1/inference"
@@ -39,7 +45,12 @@ class FakeInference:
     def __init__(self) -> None:
         self.calls: list[tuple[tuple[int, int], float, str]] = []
         self.error: Exception | None = None
+        self.warmed = False
         self.closed = False
+
+    def warmup(self) -> None:
+        """模拟启动时创建会话，不加载真实模型。"""
+        self.warmed = True
 
     def infer(self, image: Image.Image, conf: float, device: str) -> InferenceResponse:
         self.calls.append((image.size, conf, device))
@@ -48,6 +59,7 @@ class FakeInference:
         return InferenceResponse(
             model_id=MODEL_ID,
             model_version=MODEL_VERSION,
+            model_sha256_prefix=WEIGHTS_SHA256[:12],
             device=device,
             image={"width": image.width, "height": image.height},
             conf=conf,
@@ -87,9 +99,11 @@ def test_inference_accepts_raw_png(backend):
     body = response.json()
     assert body["schema_version"] == "1.0"
     assert body["model_id"] == MODEL_ID
+    assert body["model_sha256_prefix"] == WEIGHTS_SHA256[:12]
     assert body["image"] == {"width": 8, "height": 6}
     assert body["instances"] == []
     assert fake.calls == [((8, 6), 0.25, "cpu")]
+    assert fake.warmed is True
 
 
 def test_inference_requires_token_and_project_scope(backend):

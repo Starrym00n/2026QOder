@@ -38,7 +38,7 @@ models/gadaseg-t10-r800.onnx
 SHA-256 69bd6bb5e321d0820e2a83bb9ff476c3923d505dd31a60618e006103c1872dbc
 ```
 
-后端首次推理时把权重复制到 `var/inference` 并校验 SHA-256；不一致直接返回 `503 WEIGHTS_HASH_MISMATCH`，不加载模型。运行时需要 CPU 版 `onnxruntime` 与 OpenCV（letterbox 与掩膜上采样使用 `cv2.INTER_LINEAR`，以便与 Ultralytics 参照输出对齐）；两者已在验证环境中安装，本仓库不负责安装。
+后端在应用启动时把权重复制到 `var/inference`、校验 SHA-256 并创建唯一的 CPU ONNX 会话；模型缺失或摘要不一致会导致启动失败，不会在请求期静默降级。运行时需要 CPU 版 `onnxruntime` 与 OpenCV（letterbox 与掩膜上采样使用 `cv2.INTER_LINEAR`，以便与 Ultralytics 参照输出对齐）；两者已在验证环境中安装，本仓库不负责安装。
 
 接口采用原始请求体，不引入 `python-multipart`：
 
@@ -50,7 +50,7 @@ Content-Type: image/jpeg | image/png
 ```
 
 - 限制：单张 10 MiB、4000 万像素，仅 JPEG/PNG。
-- 输出：每个实例的 `class_id`、`class_name`、`score`、原图坐标 `bbox`，以及裁剪到外接框的 **1-bit 无损 PNG** 掩膜（base64，附带原图像素偏移 `x/y`）。
+- 输出：`model_id`、权重 SHA-256 前 12 位、图片宽高；每个实例的 `class_id`、`class_name`、`score`、原图坐标 `bbox`，以及裁剪到外接框的 **1-bit 无损 PNG** 掩膜（base64，附带原图像素偏移 `x/y`）。
 - 掩膜选择 PNG 而非多边形：保留空洞与像素边界，不做轮廓近似；裁剪到框内后体积很小。
 - 推理在事件循环之外的线程池串行执行，ONNX 会话按设备复用；`cuda` 不可用时返回错误，不静默回退 CPU。
 

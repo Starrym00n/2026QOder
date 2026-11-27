@@ -29,6 +29,7 @@ from xunzheng_inference.gadaseg import (
     MODEL_ID,
     MODEL_VERSION,
     NMS_IOU,
+    WEIGHTS_SHA256,
     build_manifest,
 )
 from xunzheng_inference.registry import Registry
@@ -78,6 +79,7 @@ class InferenceResponse(StrictContract):
 
     model_id: Identifier
     model_version: Identifier
+    model_sha256_prefix: str = Field(pattern=r"^[a-f0-9]{12}$")
     device: Device
     image: InferenceImage
     conf: float = Field(gt=0, le=1)
@@ -99,6 +101,11 @@ class InferenceWorker:
         self.registry.register_instance_adapter(ADAPTER_ID, YoloSegOnnxAdapter)
         self._lock = Lock()
         self._weights_id: str | None = None
+
+    def warmup(self) -> None:
+        """在应用启动时创建默认 CPU 会话，失败则阻止服务启动。"""
+        with self._lock:
+            self._acquire("cpu")
 
     def infer(self, image: Image.Image, conf: float, device: str) -> InferenceResponse:
         """串行执行一次推理，并把实例掩膜编码为 base64 PNG。"""
@@ -173,6 +180,7 @@ class InferenceWorker:
         return InferenceResponse(
             model_id=MODEL_ID,
             model_version=MODEL_VERSION,
+            model_sha256_prefix=WEIGHTS_SHA256[:12],
             device=device,
             image=InferenceImage(width=image.width, height=image.height),
             conf=conf,
