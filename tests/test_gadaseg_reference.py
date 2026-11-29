@@ -183,4 +183,5 @@ def test_matches_ultralytics_reference(
 def test_reference_dataset_size() -> None:
     """防止参照数据被替换后仍静默通过。"""
     assert len(REFERENCE["images"]) == 5
-    assert sum(len(item["instances"]) for item in REFERENCE["images"]) == 59
+    # v3.9 冻结部署 R800-s43 参照：5 张图 64 个实例
+    assert sum(len(item["instances"]) for item in REFERENCE["images"]) == 64
