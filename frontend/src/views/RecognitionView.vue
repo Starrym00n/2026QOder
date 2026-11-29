@@ -4,6 +4,8 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { recognizeImage } from '@/api/endpoints'
 import { toMessage } from '@/api/errors'
 import type { InferenceInstance, InferenceResponse } from '@/api/types'
+import DemoSamplePicker from '@/components/DemoSamplePicker.vue'
+import ImageUploader from '@/components/ImageUploader.vue'
 import MetricsPanel from '@/components/MetricsPanel.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import RecognitionOverlay from '@/components/RecognitionOverlay.vue'
@@ -112,16 +114,6 @@ function selectFile(next: File | null): void {
   file.value = next
   contentType.value = media
   previewUrl.value = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(next) : null
-}
-
-function handleInput(event: Event): void {
-  const target = event.target as HTMLInputElement
-  selectFile(target.files?.[0] ?? null)
-  target.value = ''
-}
-
-function handleDrop(event: DragEvent): void {
-  selectFile(event.dataTransfer?.files?.[0] ?? null)
 }
 
 function toggleClass(classId: number): void {
@@ -278,48 +270,21 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="panel-body">
-          <div v-if="demo" class="sample-list" data-test="demo-samples">
-            <button
-              v-for="sample in demoManifest?.samples ?? []"
-              :key="sample.id"
-              class="sample-card"
-              type="button"
-              :class="{ 'is-active': demoSample?.id === sample.id }"
-              :aria-pressed="demoSample?.id === sample.id"
-              @click="selectDemo(sample)"
-            >
-              <img class="sample-thumb" :src="demoAssetUrl(sample.image)" :alt="sample.title" />
-              <span class="sample-title">{{ sample.title }}</span>
-              <span class="sample-desc">{{ sample.description }}</span>
-              <span class="mono sample-meta">
-                {{ sample.width }}×{{ sample.height }} · {{ sample.instance_count }} 实例
-              </span>
-            </button>
-            <p v-if="!demoManifest && submitting" class="hint">正在载入演示清单…</p>
-          </div>
+          <DemoSamplePicker
+            v-if="demo"
+            :samples="demoManifest?.samples ?? []"
+            :selected-id="demoSample?.id ?? null"
+            :loading="!demoManifest && submitting"
+            @select="selectDemo"
+          />
 
-          <label
-            v-if="!demo"
-            class="dropzone"
-            :class="{ 'has-file': file, 'has-error': fileError }"
-            @dragover.prevent
-            @drop.prevent="handleDrop"
-          >
-            <input
-              data-test="image-input"
-              class="file-input"
-              type="file"
-              accept="image/jpeg,image/png"
-              @change="handleInput"
-            />
-            <span class="drop-mark" aria-hidden="true">＋</span>
-            <span class="drop-title">{{ file ? file.name : '拖入或选择一张图片' }}</span>
-            <span class="drop-meta">
-              {{ file ? fileSize : 'JPEG / PNG，单张不超过 10 MiB' }}
-            </span>
-          </label>
-
-          <p v-if="fileError" class="field-error" role="alert">{{ fileError }}</p>
+          <ImageUploader
+            v-else
+            :file="file"
+            :file-size="fileSize"
+            :error="fileError"
+            @select="selectFile"
+          />
 
           <div class="controls">
             <label class="field">
@@ -522,73 +487,6 @@ onBeforeUnmount(() => {
   line-height: 1.5;
 }
 
-.sample-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sample-card {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  grid-template-areas:
-    'thumb title'
-    'thumb desc'
-    'thumb meta';
-  gap: 2px 10px;
-  align-items: center;
-  padding: 8px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-paper);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
-}
-
-.sample-card:hover {
-  border-color: var(--ink-primary);
-  background: #ffffff;
-}
-
-.sample-card.is-active {
-  border-color: var(--ink-primary);
-  background: #ffffff;
-  box-shadow: inset 0 0 0 1px var(--ink-primary);
-}
-
-.sample-thumb {
-  grid-area: thumb;
-  width: 76px;
-  height: 56px;
-  object-fit: cover;
-  border-radius: var(--radius-xs);
-  background: var(--bg-recessed);
-}
-
-.sample-title {
-  grid-area: title;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-primary);
-}
-
-.sample-desc {
-  grid-area: desc;
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--ink-secondary);
-}
-
-.sample-meta {
-  grid-area: meta;
-  font-size: 10.5px;
-  color: var(--ink-muted);
-}
-
 .recognition-grid {
   display: grid;
   grid-template-columns: minmax(300px, 0.82fr) minmax(0, 1.5fr);
@@ -640,68 +538,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 13px;
   flex: 1;
-}
-
-.dropzone {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 132px;
-  padding: 18px;
-  border: 1px dashed var(--hairline-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-paper);
-  cursor: pointer;
-  text-align: center;
-  transition:
-    border-color 0.16s ease,
-    background-color 0.16s ease;
-}
-
-.dropzone:hover,
-.dropzone.has-file {
-  border-color: var(--ink-primary);
-  background: #ffffff;
-}
-
-.dropzone.has-error {
-  border-color: var(--signal-orange);
-  background: var(--signal-orange-soft);
-}
-
-.file-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.drop-mark {
-  font-size: 20px;
-  line-height: 1;
-  color: var(--signal-orange);
-}
-
-.drop-title {
-  font-size: 13px;
-  font-weight: 550;
-  color: var(--ink-primary);
-  overflow-wrap: anywhere;
-}
-
-.drop-meta {
-  font-size: 11.5px;
-  color: var(--ink-muted);
-}
-
-.field-error {
-  font-size: 12px;
-  color: var(--signal-orange);
 }
 
 .controls {
