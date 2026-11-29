@@ -88,6 +88,7 @@ function selectScenario(id: ScenarioId): void {
     angleErrorDeg: state.value.angleErrorDeg,
     presetId: preset?.id ?? null,
   }
+  scaleLine.value = null
   importErrors.value = []
 }
 
@@ -173,7 +174,7 @@ async function handleImport(file: File): Promise<void> {
     return
   }
   state.value = parsed.state
-  if (parsed.state.scenario !== 'scale') scaleLine.value = null
+  scaleLine.value = null
 }
 
 function requestGeometry(): void {
