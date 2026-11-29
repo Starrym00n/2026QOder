@@ -5,10 +5,11 @@ import importlib.metadata
 from .contracts import Manifest
 
 MODEL_ID = "gadaseg-t10-r800"
-MODEL_VERSION = "t10-r800"
+MODEL_VERSION = "t10-r800-s43"
 ADAPTER_ID = "yolo11-seg-onnx"
 CLASS_MAP_VERSION = "t10-10class-v1"
-WEIGHTS_SHA256 = "69bd6bb5e321d0820e2a83bb9ff476c3923d505dd31a60618e006103c1872dbc"
+# v3.9 冻结部署模型 R800-s43 的 ONNX 摘要
+WEIGHTS_SHA256 = "4f42dd591377217801631fd0e4b46d3258c961c07cf294c21edb183337d49722"
 
 CLASSES: dict[int, str] = {
     0: "crack",
@@ -54,7 +55,7 @@ def build_manifest(weights_file_id: str) -> Manifest:
         transform_version="letterbox-800-v1",
         preprocessing={"mode": "letterbox", "size": INPUT_SIZE, "pad": PAD_VALUE},
         output_config={"conf": DEFAULT_CONF, "iou": NMS_IOU, "max_det": MAX_DET},
-        code_revision="gadaseg-t10-r800-onnx-v1",
+        code_revision="gadaseg-t10-r800-s43-onnx-v1",
         dependencies={
             "onnxruntime": _onnxruntime_version(),
             "ultralytics": "8.4.115",
