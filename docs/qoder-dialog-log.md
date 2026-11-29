@@ -358,3 +358,39 @@
 - 运行命令与结果：`vue-tsc` 通过；`vitest` 25 文件 132 passed；常规与 `VITE_DEMO_MODE=true` 构建均通过；dist 无密钥/本机路径；后端 `pytest` 75 passed / 9 skipped、`ruff`/`mypy` 通过。浏览器比例尺 1.78 mm/px、相机 0.089、无人机 30 m 8.57、机械臂 0.160（±10° 0.152–0.173）、ROI 分母 120,000 px，导入非法值被拒、CSV 下载成功，未处理异常为 0。
 - 提交：`18cf684`、`3484747`、`cead5a8`、`33747f2`、`6447ff3`，情景切换清理与文档日志见后续提交
 - 未完成/待确认：本轮未重新发布 Qoder Sites；演示站暂无裂缝样例，未新增样例；Worker 大图未做耗时基准；主路径只取最大连通分量；宽度为距离变换近似。
+
+### 2026-11-30 07:40 拉取远端 main 检查合并
+- 用户原文：拉取远端main到本地合并
+- 模式：Agent
+- 执行摘要：先查看工作区与分支状态，`git fetch origin` 后用 `git ls-remote` 核对远端 main 为 `26e7816`，与本地跟踪分支一致；本地 HEAD 为 `351d427`，领先远端 9 个提交，执行 `git pull origin main` 返回 Already up to date，无需合并。工作区仅有未跟踪的 `docs/枭智轨-天池作品帖初稿.docx`，未做任何改动。
+- 改动文件：`docs/qoder-dialog-log.md`（仅追加日志）
+- 运行命令与结果：`git status`/`git branch -vv`/`git remote -v` 正常；`git fetch origin` 成功；`git ls-remote origin refs/heads/main` 为 `26e7816`；`git pull origin main` → Already up to date。无测试。
+- 提交：未提交
+- 未完成/待确认：本地 9 个提交尚未推送，是否推送待用户确认。
+
+### 2026-11-30 07:41 推送本地提交到远端
+- 用户原文：推送本地9个提交到远端
+- 模式：Agent
+- 执行摘要：确认待推送的 9 个提交（`18cf684` 至 `351d427`）与 `git status` 无异常后执行 `git push origin main`，远端从 `26e7816` 更新到 `351d427`，本地分支与 `origin/main` 同步。未提交的对话日志与未跟踪的 docx 未推送。
+- 改动文件：`docs/qoder-dialog-log.md`（仅追加日志）
+- 运行命令与结果：`git push origin main` 成功（26e7816..351d427）；`git status` 显示 up to date。无测试。
+- 提交：未提交
+- 未完成/待确认：无。
+
+### 2026-11-30 07:43 核对远端是否缺少量化组件
+- 用户原文：目前远端是否缺少如图组件
+- 模式：Agent
+- 执行摘要：对照用户提供的检查表截图，核对 `origin/main`（`351d427`）文件树。拆分组件 `DemoSamplePicker.vue`/`ImageUploader.vue`、`frontend/src/lib/quantify/`（mask、geometry、pipeline、scenarios、classes、csv、worker 等）、`QuantifyPanel.vue` 及三个子组件、6 个测试文件均在远端；`docs/qoder-process.md` 已含“病害识别页参数化量化估算”章节。`var/manual-check/quantify-*.png` 截图未入库属预期（`.gitignore` 忽略 `var/`，且要求写明“不入库”）。截图所称“最新记录仅到 80fb632”对应 2026-11-29 10:48 的旧状态，量化提交 `18cf684`（11-29 23:52）起已随后续推送进入远端。
+- 改动文件：`docs/qoder-dialog-log.md`（仅追加日志）
+- 运行命令与结果：`git fetch`、`git ls-tree -r origin/main`、`git show origin/main:docs/qoder-process.md`、`git check-ignore -v var/` 均正常；远端与本地 HEAD 一致。无测试。
+- 提交：未提交
+- 未完成/待确认：无。
+
+### 2026-11-30 07:48 打开公网界面并重新发布量化版本
+- 用户原文：打开界面
+- 模式：Agent
+- 执行摘要：在浏览器打开公网演示站，确认可访问但仍是量化面板上线前的旧构建（页面无“量化/比例尺”，入口 `index-DoMla0GV.js`）；用户确认“重新构建并发布”。临时链接 ICT 的 `node_modules`，复跑 `typecheck`、`test`（25 文件 132 通过），以 `VITE_DEMO_MODE=true` 构建（入口 `index-C1Wylk33.js`），扫描 dist 无本机路径/密钥；经 Sites MCP 复用既有 Site 准备并发布（actionId `5f4d634a-09b2-4272-8532-5efdeecbe5ae`，`published=true`），公网验证新版含量化估算面板；清理依赖链接与 dist。
+- 改动文件：`docs/qoder-process.md`、`docs/qoder-dialog-log.md`（另生成前端 `.桥智巡 · 病害识别演示.qoder.site` 描述文件，未手改）
+- 运行命令与结果：`npm run typecheck` 通过；`npm test` 25 文件 132 passed；`VITE_DEMO_MODE=true npm run build` 通过；`get_publish_status` published=true；浏览器验证公网含“量化估算/比例尺”。后端未动。
+- 提交：未提交
+- 未完成/待确认：文档改动未提交；手机流量复查公网链接待用户执行。

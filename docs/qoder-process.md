@@ -528,3 +528,10 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 - **演示站暂无裂缝样例**；未伪造掩膜、未伪造识别结果、未新增样例。裂缝算法正确性由合成图测试证明，演示样例无裂缝时显示空状态。
 - 本轮未重新发布 Qoder Sites；`VITE_DEMO_MODE=true` 构建已通过，等待确认后再发布并用手机流量复查公网链接。
 - Worker 大图耗时未做基准；最长主路径取最大连通分量，多个同等大小裂缝时只报告其中最大一块；宽度为距离变换近似，不等同规范测点宽度。
+
+## 2026-11-30：重新发布 Qoder Sites（量化面板上线）
+
+- 构建：`VITE_DEMO_MODE=true npm run build` 通过（`vue-tsc` 无错误，25 文件 132 测试通过）；入口 `assets/index-C1Wylk33.js`。
+- 发布：复用既有 Site（projectId `01a225c1-7e4b-75ae-8820-d04140daf99d`，siteId `01a225c1-7e4e-7a9d-9c7c-06fc1464419f`），actionId `5f4d634a-09b2-4272-8532-5efdeecbe5ae`，`webDirectory=dist`、`spa=true`；`get_publish_status` 返回 `published=true`、`readiness=publication_completed`，公网地址不变。
+- 验证：发布前公网为旧构建（`index-DoMla0GV.js`，页面无“量化”字样）；发布后公网加载 `index-C1Wylk33.js`，页面含“量化估算”“比例尺”内容，桌面/手机宽度抽查正常。
+- 此前“本轮未重新发布 Qoder Sites”一项至此关闭。
