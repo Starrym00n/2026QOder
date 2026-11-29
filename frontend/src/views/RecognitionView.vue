@@ -8,6 +8,7 @@ import DemoSamplePicker from '@/components/DemoSamplePicker.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
 import MetricsPanel from '@/components/MetricsPanel.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import QuantifyPanel from '@/components/quantify/QuantifyPanel.vue'
 import RecognitionOverlay from '@/components/RecognitionOverlay.vue'
 import { demoAssetUrl, loadDemoManifest, loadDemoResult } from '@/demo/catalog'
 import type { DemoManifest, DemoSample } from '@/demo/catalog'
@@ -378,6 +379,8 @@ onBeforeUnmount(() => {
         </div>
       </article>
     </div>
+
+    <QuantifyPanel :result="result" :image-url="previewUrl" />
 
     <div class="lower-grid">
       <!-- 实例清单 -->

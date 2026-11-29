@@ -23,7 +23,14 @@ const emit = defineEmits<{ select: [sample: DemoSample] }>()
       :aria-pressed="selectedId === sample.id"
       @click="emit('select', sample)"
     >
-      <img class="sample-thumb" :src="demoAssetUrl(sample.image)" :alt="sample.title" />
+      <img
+        class="sample-thumb"
+        :src="demoAssetUrl(sample.image)"
+        :alt="sample.title"
+        width="76"
+        height="56"
+        loading="lazy"
+      />
       <span class="sample-title">{{ sample.title }}</span>
       <span class="sample-desc">{{ sample.description }}</span>
       <span class="mono sample-meta">
