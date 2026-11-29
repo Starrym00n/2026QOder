@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-29T05:15:23+00:00",
+  "model": {
+    "id": "gadaseg-t10-r800",
+    "version": "2026-11-29 v3.9 冻结版",
+    "sha256": "4f42dd591377217801631fd0e4b46d3258c961c07cf294c21edb183337d49722",
+    "sha256_prefix": "4f42dd591377"
+  },
+  "source": {
+    "file": "frontend/public/optical/concrete-specimen.webp",
+    "sha256": "b1500fe2c0043a26fb86af0f96e30f040d93788c43619a38f41edf87244250bb",
+    "license": "用户于 2026-11-29 确认可公开展示"
+  },
+  "conf": 0.25,
+  "device": "cpu",
+  "note": "预先计算的结果；在线识别需在本地启动 FastAPI 后端。",
+  "samples": [
+    {
+      "id": "sample-01",
+      "title": "样例 01 · 全幅墙面",
+      "description": "全幅下的混凝土墙面，保留整体上下文。",
+      "image": "sample-01.png",
+      "result": "sample-01.json",
+      "width": 1280,
+      "height": 720,
+      "instance_count": 3
+    },
+    {
+      "id": "sample-02",
+      "title": "样例 02 · 中央区段",
+      "description": "裁切中央区段，观察主裂缝附近的实例。",
+      "image": "sample-02.png",
+      "result": "sample-02.json",
+      "width": 1100,
+      "height": 800,
+      "instance_count": 3
+    },
+    {
+      "id": "sample-03",
+      "title": "样例 03 · 近景放大",
+      "description": "近景裁切，观察细部实例与低置信度检出。",
+      "image": "sample-03.png",
+      "result": "sample-03.json",
+      "width": 900,
+      "height": 700,
+      "instance_count": 3
+    }
+  ]
+}

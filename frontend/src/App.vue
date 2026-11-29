@@ -5,16 +5,21 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import OperationManual from '@/components/OperationManual.vue'
 import ParticleBackground from '@/components/ParticleBackground.vue'
 import { useMotionPreference } from '@/composables/useMotionPreference'
+import { isDemoMode } from '@/demo/config'
 import AppShell from '@/layouts/AppShell.vue'
 import { useSessionStore } from '@/stores/session'
 
+const demo = isDemoMode()
 const session = useSessionStore()
 const route = useRoute()
 const { motionPaused, toggleMotion } = useMotionPreference()
 
-/** 连接页与独立操作文档页使用全屏舞台，其余已连接页面加载博朗光学工作台外壳。 */
+/** 连接页与独立操作文档页使用全屏舞台；演示模式与已连接页面加载工作台外壳。 */
 const shellVisible = computed(
-  () => session.hasCredentials && route.name !== 'setup' && route.name !== 'manual',
+  () =>
+    (demo || session.hasCredentials) &&
+    route.name !== 'setup' &&
+    route.name !== 'manual',
 )
 
 const isSetupRoute = computed(() => route.name === 'setup')

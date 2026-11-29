@@ -7,7 +7,7 @@ import metrics from '../../../assets/gadaseg/metrics.json'
  * 所有数值直接读取 `assets/gadaseg/metrics.json`；test 小节完整展示
  * `required_caveats`，不折叠、不省略。
  */
-defineProps<{ loadedSha?: string | null }>()
+defineProps<{ loadedSha?: string | null; demoMode?: boolean }>()
 
 const model = metrics.model
 const validS43 = metrics.accuracy_onnx_s43
@@ -143,7 +143,9 @@ const fixed = (value: number): string => value.toFixed(2)
 
       <p class="model-sha mono">
         权重 SHA-256 前缀 {{ shaPrefix }}
-        <template v-if="loadedSha">· 本次加载 {{ loadedSha }}</template>
+        <template v-if="loadedSha">
+          · {{ demoMode ? '预计算模型' : '本次加载' }} {{ loadedSha }}
+        </template>
       </p>
 
       <p class="license-note">

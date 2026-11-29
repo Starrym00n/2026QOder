@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { recognizeImage } from '@/api/endpoints'
 import { toMessage } from '@/api/errors'
@@ -7,6 +7,9 @@ import type { InferenceInstance, InferenceResponse } from '@/api/types'
 import MetricsPanel from '@/components/MetricsPanel.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import RecognitionOverlay from '@/components/RecognitionOverlay.vue'
+import { demoAssetUrl, loadDemoManifest, loadDemoResult } from '@/demo/catalog'
+import type { DemoManifest, DemoSample } from '@/demo/catalog'
+import { isDemoMode } from '@/demo/config'
 import { classColor } from '@/lib/inferenceOverlay'
 import { useSessionStore } from '@/stores/session'
 
@@ -14,10 +17,13 @@ import { useSessionStore } from '@/stores/session'
  * 单图病害识别：上传 → 同步推理 → 掩膜与框叠加 → 实例表。
  *
  * 页面不提供自动安全结论；阈值变化会使旧结果失效，避免用不同口径比较。
+ * 静态演示模式（构建时开启）改为选择预计算样例并读取 `public/demo/` 的
+ * 接口原始 JSON；除数据来源外，叠加、筛选、表格与指标面板保持一致。
  */
 const MAX_BYTES = 10 * 1024 * 1024
 const ACCEPTED_TYPES = ['image/jpeg', 'image/jpg', 'image/png']
 
+const demo = isDemoMode()
 const session = useSessionStore()
 const file = shallowRef<File | null>(null)
 const contentType = shallowRef('')
@@ -28,8 +34,10 @@ const requestError = shallowRef<string | null>(null)
 const submitting = shallowRef(false)
 const conf = ref(0.25)
 const hiddenClasses = ref<number[]>([])
-const showMasks = ref(true)
+const showMasks = ref(!demo)
 const showBoxes = ref(true)
+const demoManifest = shallowRef<DemoManifest | null>(null)
+const demoSample = shallowRef<DemoSample | null>(null)
 let controller: AbortController | null = null
 
 const MIN_CONF = 0.05
@@ -59,6 +67,10 @@ const classSummary = computed(() => {
     summary.set(item.class_id, entry)
   }
   return [...summary.values()].sort((left, right) => left.id - right.id)
+})
+const submitLabel = computed(() => {
+  if (demo) return submitting.value ? '载入中…' : '载入演示结果'
+  return submitting.value ? '推理中…' : '开始识别'
 })
 /** 按 MIME 或扩展名判定上传类型；服务端仍会二次校验内容。 */
 function mediaTypeOf(candidate: File): string {
@@ -130,8 +142,68 @@ function formatMask(instance: InferenceInstance): string {
   return `${instance.mask.width}×${instance.mask.height} @ ${instance.mask.x},${instance.mask.y}`
 }
 
+/** 选择演示样例；清空旧结果，等待用户点击载入。 */
+function selectDemo(sample: DemoSample): void {
+  controller?.abort()
+  controller = null
+  submitting.value = false
+  result.value = null
+  requestError.value = null
+  fileError.value = null
+  hiddenClasses.value = []
+  demoSample.value = sample
+  releasePreview()
+  previewUrl.value = demoAssetUrl(sample.image)
+}
+
+/** 读取当前样例的预计算 JSON，并复用在线结果的展示路径。 */
+async function submitDemo(): Promise<void> {
+  const sample = demoSample.value
+  if (!sample || !demoManifest.value) return
+  controller?.abort()
+  const active = new AbortController()
+  controller = active
+  submitting.value = true
+  requestError.value = null
+  result.value = null
+  try {
+    const response = await loadDemoResult(sample, active.signal)
+    if (active.signal.aborted) return
+    result.value = response
+    hiddenClasses.value = []
+  } catch (error) {
+    if (!active.signal.aborted) requestError.value = toMessage(error)
+  } finally {
+    if (controller === active) submitting.value = false
+  }
+}
+
+/** 首次进入演示模式时载入清单，并直接展示第一个样例。 */
+async function initDemo(): Promise<void> {
+  submitting.value = true
+  requestError.value = null
+  try {
+    const manifest = await loadDemoManifest()
+    demoManifest.value = manifest
+    conf.value = manifest.conf
+    const first = manifest.samples[0]
+    if (!first) return
+    demoSample.value = first
+    previewUrl.value = demoAssetUrl(first.image)
+    result.value = await loadDemoResult(first)
+  } catch (error) {
+    requestError.value = toMessage(error)
+  } finally {
+    submitting.value = false
+  }
+}
+
 
 async function submit(): Promise<void> {
+  if (demo) {
+    await submitDemo()
+    return
+  }
   const current = file.value
   if (!current || submitting.value || !confValid.value) return
   controller?.abort()
@@ -158,12 +230,17 @@ async function submit(): Promise<void> {
 }
 
 watch(conf, () => {
+  if (demo) return
   if (!result.value && !submitting.value) return
   controller?.abort()
   controller = null
   submitting.value = false
   result.value = null
   requestError.value = null
+})
+
+onMounted(() => {
+  if (demo) void initDemo()
 })
 
 onBeforeUnmount(() => {
@@ -177,8 +254,16 @@ onBeforeUnmount(() => {
   <section class="recognition-page">
     <PageHeader
       title="病害识别"
-      summary="上传单张桥检图片，使用 GadaSeg-R@800 返回实例框与裁剪掩膜；仅作辅助检视，不给出安全结论。"
+      :summary="
+        demo
+          ? '选择已确认可公开展示的样图，查看 R800-s43 预先计算的实例框、裁剪掩膜与指标；仅作辅助检视，不给出安全结论。'
+          : '上传单张桥检图片，使用 GadaSeg-R@800 返回实例框与裁剪掩膜；仅作辅助检视，不给出安全结论。'
+      "
     />
+
+    <p v-if="demo" class="demo-note" data-test="demo-note" role="note">
+      演示使用预先计算的结果；在线识别需本地启动后端。样例图已确认可公开展示。
+    </p>
 
     <p class="safety-note" role="note">
       置信度不是结构安全概率，结果需人工复核；框面积不代表病害面积。
@@ -188,12 +273,33 @@ onBeforeUnmount(() => {
       <!-- 左栏：影像输入与阈值控制 -->
       <article class="instrument-surface panel">
         <div class="panel-head">
-          <h2>影像输入</h2>
-          <span class="mono panel-api">POST /inference</span>
+          <h2>{{ demo ? '演示样例' : '影像输入' }}</h2>
+          <span class="mono panel-api">{{ demo ? 'precomputed json' : 'POST /inference' }}</span>
         </div>
 
         <div class="panel-body">
+          <div v-if="demo" class="sample-list" data-test="demo-samples">
+            <button
+              v-for="sample in demoManifest?.samples ?? []"
+              :key="sample.id"
+              class="sample-card"
+              type="button"
+              :class="{ 'is-active': demoSample?.id === sample.id }"
+              :aria-pressed="demoSample?.id === sample.id"
+              @click="selectDemo(sample)"
+            >
+              <img class="sample-thumb" :src="demoAssetUrl(sample.image)" :alt="sample.title" />
+              <span class="sample-title">{{ sample.title }}</span>
+              <span class="sample-desc">{{ sample.description }}</span>
+              <span class="mono sample-meta">
+                {{ sample.width }}×{{ sample.height }} · {{ sample.instance_count }} 实例
+              </span>
+            </button>
+            <p v-if="!demoManifest && submitting" class="hint">正在载入演示清单…</p>
+          </div>
+
           <label
+            v-if="!demo"
             class="dropzone"
             :class="{ 'has-file': file, 'has-error': fileError }"
             @dragover.prevent
@@ -225,6 +331,7 @@ onBeforeUnmount(() => {
                 min="0.05"
                 max="1"
                 step="0.01"
+                :disabled="demo"
               />
             </label>
 
@@ -249,17 +356,23 @@ onBeforeUnmount(() => {
           </div>
 
           <p class="hint">
-            展示默认 conf 0.25；接口下限 0.05。评测口径 0.001 仅用于离线评价，不对外开放。修改阈值会清空旧结果。
+            <template v-if="demo">
+              演示结果按 conf={{ conf }} 预先计算，阈值输入在演示模式中锁定；在线识别可调整阈值。
+              演示默认显示外接框，打开“掩膜”可查看模型输出的掩膜区域。
+            </template>
+            <template v-else>
+              展示默认 conf 0.25；接口下限 0.05。评测口径 0.001 仅用于离线评价，不对外开放。修改阈值会清空旧结果。
+            </template>
           </p>
 
           <button
             class="btn-primary submit-btn"
             data-test="recognize-submit"
             type="button"
-            :disabled="!file || submitting || !confValid"
+            :disabled="demo ? !demoSample || submitting : !file || submitting || !confValid"
             @click="submit"
           >
-            {{ submitting ? '推理中…' : '开始识别' }}
+            {{ submitLabel }}
           </button>
 
           <div v-if="requestError" class="error-strip" role="alert">
@@ -289,8 +402,13 @@ onBeforeUnmount(() => {
           />
           <div v-else class="placeholder">
             <span class="placeholder-mark" aria-hidden="true">◫</span>
-            <p>{{ submitting ? '正在执行推理…' : '上传图片并识别后，在此显示掩膜与框。' }}</p>
-            <p class="placeholder-sub">原图坐标由后端还原，显示缩放不改变检测结果。</p>
+            <p v-if="demo">
+              {{ submitting ? '正在载入样例结果…' : '选择样例并载入后，在此显示掩膜与框。' }}
+            </p>
+            <p v-else>{{ submitting ? '正在执行推理…' : '上传图片并识别后，在此显示掩膜与框。' }}</p>
+            <p class="placeholder-sub">
+              {{ demo ? '演示结果来自预计算 JSON；显示缩放不改变坐标。' : '原图坐标由后端还原，显示缩放不改变检测结果。' }}
+            </p>
           </div>
         </div>
       </article>
@@ -364,7 +482,7 @@ onBeforeUnmount(() => {
       </article>
 
       <!-- 模型口径与许可 -->
-      <MetricsPanel :loaded-sha="result?.model_sha256_prefix ?? null" />
+      <MetricsPanel :loaded-sha="result?.model_sha256_prefix ?? null" :demo-mode="demo" />
     </div>
   </section>
 </template>
@@ -388,6 +506,87 @@ onBeforeUnmount(() => {
   color: var(--ink-primary);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.demo-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border: 1px solid var(--signal-jade-border);
+  border-left: 3px solid var(--signal-jade);
+  border-radius: var(--radius-xs);
+  background: var(--signal-jade-soft);
+  color: var(--ink-primary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sample-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sample-card {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-areas:
+    'thumb title'
+    'thumb desc'
+    'thumb meta';
+  gap: 2px 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.sample-card:hover {
+  border-color: var(--ink-primary);
+  background: #ffffff;
+}
+
+.sample-card.is-active {
+  border-color: var(--ink-primary);
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--ink-primary);
+}
+
+.sample-thumb {
+  grid-area: thumb;
+  width: 76px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+  background: var(--bg-recessed);
+}
+
+.sample-title {
+  grid-area: title;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.sample-desc {
+  grid-area: desc;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.sample-meta {
+  grid-area: meta;
+  font-size: 10.5px;
+  color: var(--ink-muted);
 }
 
 .recognition-grid {

@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string
   /** 开发期代理目标，仅在 vite.config.ts 与 vitest 中读取。 */
   readonly VITE_DEV_PROXY_TARGET?: string
+  /** 构建时静态演示开关；只有 `true` 启用，默认关闭。 */
+  readonly VITE_DEMO_MODE?: string
 }
 
 interface ImportMeta {

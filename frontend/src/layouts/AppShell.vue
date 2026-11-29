@@ -7,6 +7,7 @@ import OperationManual from '@/components/OperationManual.vue'
 import SessionModal from '@/components/SessionModal.vue'
 import { prefersReducedMotion, useGsapScope } from '@/composables/useGsapScope'
 import { useWorkspaceState } from '@/composables/useWorkspaceState'
+import { isDemoMode } from '@/demo/config'
 import { ROUTES } from '@/router/routes'
 import { useSessionStore } from '@/stores/session'
 
@@ -23,6 +24,7 @@ const emit = defineEmits<{
   toggleMotion: []
 }>()
 
+const demo = isDemoMode()
 const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
@@ -53,15 +55,17 @@ const NAV_CODES: Record<string, string> = {
 }
 
 const navItems = computed(() =>
-  ROUTES.filter((item) => NAV_TITLES.includes(String(item.meta?.title))).map((item) => {
-    const name = String(item.name)
-    return {
-      name,
-      code: NAV_CODES[name] ?? '00',
-      title: String(item.meta?.title ?? ''),
-      path: item.path,
-    }
-  }),
+  ROUTES.filter((item) => NAV_TITLES.includes(String(item.meta?.title)))
+    .filter((item) => !demo || item.name === 'recognition')
+    .map((item) => {
+      const name = String(item.name)
+      return {
+        name,
+        code: NAV_CODES[name] ?? '00',
+        title: String(item.meta?.title ?? ''),
+        path: item.path,
+      }
+    }),
 )
 
 /** 任务详情与复核工作台高亮其父级“巡检任务”入口。 */
@@ -231,11 +235,15 @@ function signOut(): void {
       <!-- 底部紧凑会话坞：仅保留真实连通 LED 与三个精密微控 -->
       <div class="rail-dock">
         <div class="dock-status">
-          <span class="status-pill">
+          <span v-if="demo" class="status-pill">
+            <span class="led-dot demo-dot" />
+            <span>预计算演示</span>
+          </span>
+          <span v-else class="status-pill">
             <span class="led-dot" :class="dockLedClass" />
             <span>{{ dockStatusText }}</span>
           </span>
-          <span class="micro-label">SESSION</span>
+          <span class="micro-label">{{ demo ? 'STATIC' : 'SESSION' }}</span>
         </div>
 
         <div class="dock-actions">
@@ -260,39 +268,47 @@ function signOut(): void {
             </svg>
           </button>
 
-          <button class="dock-btn dock-main-btn" type="button" @click="openSessionModal">
-            会话与令牌
-          </button>
+          <template v-if="!demo">
+            <button class="dock-btn dock-main-btn" type="button" @click="openSessionModal">
+              会话与令牌
+            </button>
 
-          <button
-            class="dock-btn dock-icon-btn dock-exit-btn"
-            type="button"
-            title="退出会话"
-            aria-label="退出会话"
-            @click="signOut"
-          >
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M6 2.5H3.5C2.95 2.5 2.5 2.95 2.5 3.5V12.5C2.5 13.05 2.95 13.5 3.5 13.5H6"
-                stroke="currentColor"
-                stroke-width="1.3"
-                stroke-linecap="round"
-              />
-              <path
-                d="M10.5 5L13.5 8L10.5 11M13.2 8H6.5"
-                stroke="currentColor"
-                stroke-width="1.3"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </button>
+            <button
+              class="dock-btn dock-icon-btn dock-exit-btn"
+              type="button"
+              title="退出会话"
+              aria-label="退出会话"
+              @click="signOut"
+            >
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M6 2.5H3.5C2.95 2.5 2.5 2.95 2.5 3.5V12.5C2.5 13.05 2.95 13.5 3.5 13.5H6"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M10.5 5L13.5 8L10.5 11M13.2 8H6.5"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </template>
+          <span v-else class="demo-dock-note">无需令牌</span>
         </div>
       </div>
     </aside>
 
     <!-- 右侧透底工作台主列（透出底部鼠标跟随标尺点阵） -->
     <div class="main-col">
+      <div v-if="demo" class="demo-banner" role="note">
+        <span class="demo-banner-tag mono">STATIC DEMO</span>
+        <span>静态演示：识别结果由已冻结模型预先计算，指标与样例均来自真实产物；在线识别需本地启动后端。</span>
+      </div>
+
       <header class="topbar">
         <div class="topbar-left">
           <button
@@ -319,7 +335,9 @@ function signOut(): void {
         </div>
 
         <div class="topbar-right">
+          <span v-if="demo" class="demo-chip mono">只读演示 · 无需令牌</span>
           <button
+            v-else
             class="project-capsule"
             type="button"
             :title="`点击复制项目标识：${session.projectId || '未设置'}`"
@@ -354,6 +372,21 @@ function signOut(): void {
       <main class="workspace">
         <slot />
       </main>
+
+      <footer class="site-footer">
+        <p>
+          模型由 Ultralytics YOLO11 训练并导出（AGPL-3.0）。源码仓库：
+          <a href="https://github.com/Starrym00n/2026QOder" target="_blank" rel="noreferrer">
+            github.com/Starrym00n/2026QOder
+          </a>
+        </p>
+        <p>
+          指标口径来自 <span class="mono">assets/gadaseg/metrics.json</span>；实验室口径，非现场验收。
+        </p>
+        <p v-if="demo">
+          演示使用预先计算的结果；在线识别需本地启动后端。置信度不是结构安全概率，结果需人工复核。
+        </p>
+      </footer>
     </div>
 
     <SessionModal />
@@ -729,6 +762,75 @@ function signOut(): void {
   max-width: 1280px;
   margin: 0 auto;
   padding: 16px var(--gutter) 26px;
+}
+
+/* 静态演示提示条与页脚 */
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px var(--gutter);
+  border-bottom: 1px solid var(--signal-orange-border);
+  background: var(--signal-orange-soft);
+  color: var(--ink-primary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.demo-banner-tag {
+  padding: 2px 7px;
+  border: 1px solid var(--signal-orange-border);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  color: var(--signal-orange);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.demo-chip {
+  padding: 3px 8px;
+  border: 1px solid var(--signal-orange-border);
+  border-radius: var(--radius-xs);
+  background: var(--signal-orange-soft);
+  color: var(--ink-primary);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.led-dot.demo-dot {
+  background: var(--signal-jade);
+}
+
+.demo-dock-note {
+  flex: 1;
+  padding: 0 8px;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.site-footer {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 var(--gutter) 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.site-footer a {
+  color: var(--ink-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.site-footer a:hover {
+  color: var(--signal-orange);
 }
 
 /* 极简炭墨黑 Toast */

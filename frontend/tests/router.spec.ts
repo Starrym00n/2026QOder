@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAppRouter } from '@/router'
 import { useSessionStore } from '@/stores/session'
@@ -8,6 +8,10 @@ describe('路由凭证检查', () => {
   beforeEach(() => {
     sessionStorage.clear()
     setActivePinia(createPinia())
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('未填写凭证时跳转连接页并保留目标地址', async () => {
@@ -34,5 +38,17 @@ describe('路由凭证检查', () => {
     const router = createAppRouter()
     await router.push('/tasks')
     expect(router.currentRoute.value.name).toBe('tasks')
+  })
+
+  it('演示模式无需凭证，根路径与其他业务页回到识别页', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'true')
+    const router = createAppRouter()
+    await router.push('/')
+    expect(router.currentRoute.value.name).toBe('recognition')
+    await router.push('/assets')
+    expect(router.currentRoute.value.name).toBe('recognition')
+    await router.push('/manual')
+    expect(router.currentRoute.value.name).toBe('manual')
+    expect(window.location.hash).toBe('#/manual')
   })
 })
