@@ -15,6 +15,14 @@
 模型侧截至 v3.8 收尾及已完成的基线对比，不导出训练脚本、数据、权重或检查点。
 本次比赛期间新增的单图推理闭环、前端页面与手动核对脚本由 Qoder 完成，过程记录见 `docs/qoder-process.md`。
 
+## 公网演示（Qoder Sites）
+
+- 链接：<https://bridge-inspection-demo-a2pe572vj8t.qoder.zone/>
+- 演示为**静态站点**：`VITE_DEMO_MODE=true` 构建，识别页读取 `frontend/public/demo/` 中由冻结模型 R800-s43 预先计算的真实接口响应；页面明确标注“演示使用预先计算的结果；在线识别需本地启动后端”。
+- 演示构建使用 hash 路由（`/#/recognition`），刷新子页面不依赖静态托管平台的 SPA 回退。
+- 样例图为 `frontend/public/optical/concrete-specimen.webp`，已由用户确认可公开展示；结果由 `scripts/generate_demo_samples.py` 生成，清单记录模型 SHA-256 与生成时间。
+- Qoder Sites 仅支持静态文件与 Deno Edge Functions，不能运行本仓库的 Python/FastAPI 后端；平台能力实测见 `docs/qoder-process.md`。
+
 ## 运行与测试
 
 验证环境与命令以 `AGENTS.md` 第 5 节为准：复用本机 ICT 项目的虚拟环境，不在本仓库安装依赖。
@@ -28,6 +36,26 @@ $py = "D:\2026Gadagada\.venv\Scripts\python.exe"
 ```
 
 前端在 `frontend/` 内临时链接 ICT 的 `node_modules` 后执行 `npm run typecheck`、`npm test`、`npm run build`。
+
+### 静态演示构建与样例生成
+
+演示默认关闭，本地联调行为不变。生成样例（脚本会核对权重 SHA-256，并用 FastAPI TestClient 在进程内调用真实推理接口）：
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+& $py scripts/generate_demo_samples.py
+```
+
+构建演示产物（平台不执行构建命令，需本地构建后上传 `frontend/dist`）：
+
+```powershell
+Push-Location frontend
+$env:VITE_DEMO_MODE = "true"
+npm run build
+Pop-Location
+```
+
+`frontend/public/demo/manifest.json` 记录模型 SHA-256、生成时间、样例图许可说明与样例清单；页面指标仍统一读取 `assets/gadaseg/metrics.json`。
 
 ## 病害识别推理（GadaSeg-R@800）
 

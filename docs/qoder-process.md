@@ -369,3 +369,67 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 - 浏览器实测（822×772）：面板显示 valid s43 89.85 / 63.14 / 49.56，3 seed 均值 88.86（88.80 / 89.85 / 87.94），test 87.95 / 60.77 / 39.19，delta +2.10 / +9.39，四条展示说明全部可见，延迟 7.04 ms 与 RTX 4090 分段和说明；控制台无报错。
 - 截图 `var/manual-check/step3-metrics-panel.png`（不入库）。
 - 后端未改，提交前复跑：75 passed，9 skipped；`ruff`、`mypy` 通过；参照测试 10 passed（64/64，min_mask_iou=1.000000）。
+
+## 2026-11-29：Qoder Sites 能力实测与静态演示部署（第四步）
+
+### 需求
+
+- 在 2026-11-30 18:00 前把病害识别演示部署到 Qoder Sites，评委通过公网链接直接打开。
+- 本轮允许部署；不改模型、参照数据、`metrics.json`；新增依赖须先询问。
+
+### 第 0 步：Sites 能力实测
+
+依据官方文档 `docs.qoder.cn` 与内置 `qoder.sites` 技能说明，并以实际发布验证：
+
+| 项 | 实测结论 |
+| --- | --- |
+| ① 运行时 | 静态文件 + 可选 Deno Edge Functions（`functions/app/index.ts`）；**不能运行 Python/FastAPI**。 |
+| ② 大小 | 本地打包器：50 MiB/文件、450 MiB Web 原始内容、50 MiB 部署产物、1 万文件/目录；本次 `dist` 5.6 MB、43 文件。11.7 MB 模型未上传（静态站没有 Python 运行时）。 |
+| ③ 环境变量/密钥 | 支持应用 Secret（Sites 设置录入，值不可读回），仅 Edge Functions 读取；静态模式不使用。 |
+| ④ 公网 | `update_access_policy` mode=public + `confirmPublic=true`；匿名 curl 返回 200，无需人工审批。 |
+| ⑤ SPA 回退 | 首次以 `spa=true` 发布后，`/recognition` 刷新仍 404；改用 hash 路由（`/#/recognition`）后刷新正常。 |
+| ⑥ 构建 | 平台不执行构建命令；本地 `npm run build` 后上传 `frontend/dist`。 |
+
+发布通道：当前会话未挂载 Sites MCP；新建 Qoder 会话后获得 `plugin:sites:qoder_sites` 工具（`get_context`/`prepare_site`/`publish_site` 等），由该会话执行发布。
+
+### 路线选择
+
+选择 **路线 B（静态演示 + 预计算样例）**。理由：Sites 不支持 Python 后端；模型 11.7 MB 虽在大小限制内，但没有 Python/ONNX 运行时；截止时间优先保证“打开即用”。浏览器端 `onnxruntime-web` 需新增依赖并移植预处理/后处理，本轮不做，列为后续。
+
+### 改动
+
+- `scripts/generate_demo_samples.py`：核对 `metrics.json` 的模型 SHA-256；用 FastAPI TestClient 在进程内调用真实推理接口；对已确认样图做 3 个确定性裁切；把接口返回的 JSON **原样**写入 `frontend/public/demo/`；`manifest.json` 记录模型 SHA-256、生成时间、样图许可与样例清单。
+- `frontend/src/demo/{config,catalog}.ts`：构建时开关（默认关闭）、清单/结果读取与边界校验。
+- `RecognitionView.vue`：演示模式选择样例、载入预计算 JSON，复用叠加、类别筛选、实例表与指标；在线路径不变。
+- `AppShell.vue` / `App.vue`：演示横幅、只读导航、无需令牌、页脚（AGPL-3.0、源码仓库、`metrics.json` 口径）。
+- `router/index.ts`：演示构建使用 hash 路由；其他业务路由回到识别页。
+- `MetricsPanel.vue`：演示时标注“预计算模型”。
+- 测试：新增 `demoCatalog` 6 个、`RecognitionViewDemo` 3 个、路由 1 个；原有用例保留。
+
+### 验证
+
+- 后端：75 passed，9 skipped（5 个参照测试因未设 `GADASEG_REF_IMAGES` 跳过，4 个 CUDA 用例跳过）；`ruff`、`mypy` 通过；`ruff check scripts` 通过。
+- 前端：`vue-tsc` 通过；`vitest` 19 文件 98 passed；`VITE_DEMO_MODE=true vite build` 通过，`dist` 5.6 MB、43 文件、无 source map。
+- 本地 Chrome CDP（1440/390）：无横向溢出；样例切换、载入、掩膜开关正常；截图 `var/manual-check/local-demo-*.png`。
+- 安全扫描：`dist` 无本机绝对路径、无 AK/SK/私钥/Bearer 长串、无权重；`XUNZHENG_API_TOKEN`/`XUNZHENG_PROJECTS` 仅为连接页/操作文档文案；`password`/`secret` 仅为输入框 type/class。报告 `var/manual-check/security-scan-dist.txt`。
+
+### 部署
+
+- 站点：<https://bridge-inspection-demo-a2pe572vj8t.qoder.zone/>
+- 站点 ID：projectId `01a225c1-7e4b-75ae-8820-d04140daf99d`；siteId `01a225c1-7e4e-7a9d-9c7c-06fc1464419f`。
+- 首次发布 actionId `9b8f36ec-0f2d-4dd7-a574-296c55f2234c`；hash 路由更新 actionId `98668ee0-1cc1-49e2-84aa-c8bc95b972cb`；两次均 `publication_completed`、`published=true`，访问模式 `public`。
+- 平台设置：静态站点，无 Functions/数据库/Secret；`webDirectory=dist`；`spa=true`；hash 路由兜底。
+- 线上核对：根路径 200，引用 `assets/index-t1AsqWx4.js`；该 JS 与本地 SHA-256 一致；`/demo/manifest.json` 200。
+
+### 公网检查
+
+- 电脑：1440×900 Chrome，首页、识别页、指标面板、hash 深链刷新均正常；截图 `var/manual-check/deploy-desktop.png`。
+- 手机：390×844 CDP 模拟无横向溢出；用户用手机流量（关闭 Wi-Fi）打开确认正常；截图 `var/manual-check/deploy-mobile.png`。
+- 首屏图片 1.65 MB，5 秒截图曾出现未加载完；12 秒后完整。图片加载完成后组件 `@load` 会重绘，未改代码。
+
+### 未完成 / 待确认
+
+- 浏览器端 `onnxruntime-web` 实时推理未做（需新增依赖并移植预处理/后处理），列为后续。
+- 11.7 MB 单文件上限未单独构造测试；静态站不使用模型文件。
+- 演示样例为已确认的墙面试块照片，模型输出以大面积 `repair` 为主；页面已注明框面积不代表病害面积、结果需人工复核。
+- Qoder Sites 首次发布深链 404 已通过 hash 路由解决；若后续要 clean URL，需平台确认支持 SPA 回退后改回 history 路由。
