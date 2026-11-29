@@ -263,3 +263,98 @@
 - 运行命令与结果：`git log -- docs/qoder-dialog-log.md`、`git show --stat`、`git merge-base --is-ancestor` 均确认上述状态。
 - 提交：本次日志提交见 `git log -1`
 - 未完成/待确认：新增日志提交仍需随 `main` 一起推送；远程推送仍受网络阻断。
+
+### 2026-11-30 00:14 识别页参数化量化估算
+
+- 用户原文：
+
+> 【任务】在「病害识别」页新增"量化估算"面板：在浏览器里根据识别结果的逐实例掩膜计算像素几何量，再按用户选择的设备情景和参数换算成物理估算值。只做软件层面的展示，不接入任何真实设备。
+> 先读 AGENTS.md 和 .qoder/rules/contest.md，并遵守全部约束；使用 .qoder/skills 下的 vue-best-practices、frontend-design、web-design-guidelines，并在对话日志里说明读了哪几个 SKILL.md。
+>
+> 【当前仓库状态（先自行核对）】
+> - 远端 main 为 26e7816，已包含静态演示模式（frontend/src/demo/、frontend/public/demo/）。
+> - 实例掩膜为带透明通道的 LA PNG（背景 alpha=0、前景 alpha=255），附 x/y 偏移；演示 JSON 中已包含掩膜。
+> - RecognitionView.vue 已有 939 行。
+> - 3 个演示样例只检出了 repair（修补）类，没有裂缝实例。
+>
+> 【核心口径（必须写在页面上）】
+> - 物理量都是"按输入参数推算的估算值，不是实测值"，旁边注明情景名和使用的 mm/px。
+> - 不输出病害等级，不出现"严重""安全"等结论。
+> - 演示样例的真实尺度未知，默认使用"参照物比例尺"情景，并提示用户输入真实长度。
+> - 保留"置信度不是结构安全概率，结果需人工复核"的提示。
+>
+> 【第零步：先拆分识别页（行为不变，单独提交）】
+> 把 RecognitionView.vue 里的演示样例选择区和上传区拆成独立组件。所有现有测试必须全部通过，界面和交互不变。完成后再接入量化面板，量化相关代码不得写进 RecognitionView.vue。
+>
+> 【第一步：像素几何量（纯函数 + 单元测试）】
+> 新建 frontend/src/lib/quantify/：
+> 1. 掩膜解码：把实例掩膜（base64 LA PNG 加 x/y 偏移）还原为原图坐标下的二值数组，用 alpha 判断前景。
+> 2. 计算以下量：
+>    - 前景像素面积；同类实例先取并集再求面积，避免重叠部分重复计数；
+>    - 面积占比：分母为整图，或用户框选的 ROI，页面上写明用的是哪个；
+>    - 骨架：用 Zhang-Suen 细化；骨架总长按 8 邻域计步，对角方向计 √2；同时给出最长主路径；
+>    - 平均宽度：面积除以骨架长；
+>    - 最大宽度：用距离变换直径近似，页面上注明这是"近似口径"，与规范测点宽度不同；
+>    - 方向：PCA 长轴，取值 0 到 180°。
+> 3. 类别规则（具名常量）：
+>    - 裂缝类（crack）：长度、最大宽度、平均宽度；
+>    - 面状类（fall-block、exposed bar、repair、stains、water stain）：面积和占比；exposed bar 额外给出可见长度；
+>    - 构件类（pipe、steel-joint、seam）：不做病害量化，界面写明原因；
+>    - mark：暂不纳入病害量化，归入"其他/待确认"，界面写明原因，等我确认类别含义后再调整。
+> 4. 单元测试用合成图覆盖：已知长度和宽度的水平线、斜线、分叉、空掩膜、单像素宽线、带空洞的区域，并设定明确的误差阈值。
+> 5. 性能：大掩膜在 Web Worker 中计算（Vite 原生支持，不新增依赖），或按需计算，不能卡住页面。
+>
+> 【第二步：设备情景与尺度】
+> 1. 情景与公式：
+>    - 手持或固定相机：mm/px = D·p/f，D 为工作距离 mm，p 为像元尺寸 mm，f 为焦距 mm；
+>    - 机械臂近拍：同上，再加倾角 θ，用正射值除以 cosθ，并注明这是局部近似；
+>    - 无人机：GSD = H·p/f。H 是"相机到受检表面的距离"，界面提示这不是飞行高度或相对起飞点高度；
+>    - 爬壁或地面机器人：贴壁距离代入同一公式；
+>    - 参照物比例尺：用户在图上拖一条线，输入真实长度，mm/px = 真实长度 / 像素长度。
+> 2. 预设：每类情景放 1 到 2 组"示例参数"，例如手机近拍 0.3 m、机械臂 0.5 m、无人机 5 m 近距、无人机 30 m 普查。只标"示例"，不写成具体设备型号的规格。
+> 3. 参数可以手动修改，也可以导出、导入 JSON。导入时校验字段、单位和取值范围，非法值给出提示，不静默改写。
+> 4. 情景、公式和预设放在 frontend/src/lib/quantify/scenarios.ts，用具名常量和类型定义。
+>
+> 【第三步：展示】
+> 1. 新组件 QuantifyPanel.vue（加上需要的子组件），放在叠加视图和实例表附近。
+> 2. 每个实例或每个类别并列显示像素量和物理估算值。物理估算值附误差区间：按边界 ±1 px 和角度误差（可调，默认 ±5°）推算上下限。
+> 3. 不可测规则：估算宽度小于"最小可测像素数"（具名常量，默认 2 px）时，显示"当前尺度不足以量测宽度"，只报长度和面积，并写明阈值。
+> 4. 情景对比（可选）：同一结果在不同预设下的 mm/px 和可测性对比表，说明"无人机普查和近拍精测各自适合什么"。
+> 5. 表格可以导出 CSV，包含情景、参数、口径和估算说明列。
+> 6. 静态演示模式和在线模式都要能用；演示模式只用预计算结果 JSON，不新增后端接口。
+> 7. 当前结果没有裂缝实例时，面板给出明确的空状态说明（例如"本图未检出裂缝，长度与宽度估算不适用"），并照常展示面状类的面积估算。
+>
+> 【演示样例】
+> - 不得为了展示伪造掩膜、伪造识别结果或手绘病害。
+> - 裂缝相关算法的正确性由合成图单元测试证明，并在 docs/qoder-process.md 中写明"演示站暂无裂缝样例"。
+> - 如果我提供了确认可公开的裂缝照片，再用 scripts/generate_demo_samples.py 生成新样例，并在 manifest 中记录许可来源；没有提供就不新增样例。
+>
+> 【约束】
+> - 不新增 npm 依赖（细化、距离变换自己实现）；不改后端、接口契约、assets/gadaseg/metrics.json、tests/reference/、models/。
+> - 页面上的模型指标仍然只读 metrics.json；量化数字只来自掩膜计算和用户参数。
+> - 适配手机宽度。
+> - 帖子和页面里的说法统一为"参数化估算"，不写"实现了毫米级量测"。
+>
+> 【验证】
+> 1. 前端：按 AGENTS.md 第 5 节运行 typecheck、test、build（临时链接 ICT 的 node_modules，用完按规定删除链接）。原有测试全部通过；新增纯函数测试覆盖第一步列出的合成图；演示模式构建（VITE_DEMO_MODE=true）也要通过。
+> 2. 浏览器：在演示模式下用参照物比例尺跑一遍，再切换三种预设情景，并检查无裂缝时的空状态；截取桌面和手机宽度的截图，存到 var/manual-check/quantify-*.png（不入库）。
+> 3. 按 web-design-guidelines 自查表单的标签、单位、键盘操作和错误提示。
+> 4. 如需重新发布 Qoder Sites：发布后用手机流量检查公网链接，扫描 dist 确认没有密钥和本机路径，并在 docs/qoder-process.md 记录 actionId。
+>
+> 【提交与记录】
+> 分步提交（Conventional Commits），例如：
+> - refactor(frontend)：拆分识别页样例与上传区
+> - feat(quantify)：像素几何纯函数与测试
+> - feat(quantify)：设备情景与参数导入导出
+> - feat(frontend)：量化估算面板
+> 在 docs/qoder-process.md 记录算法口径、阈值、预设参数说明、合成图误差结果和验证结果；对话日志照常追加。
+>
+> 【交付】
+> 改动文件、提交哈希、测试输出（通过/跳过/失败数）、合成图误差结果、截图文件名、自查结论、是否已重新发布及公网链接，以及未完成项。
+
+- 模式：Agent
+- 执行摘要：已读 `vue-best-practices`（含 reactivity/sfc/component-data-flow/composables 四个引用）、`frontend-design`、`web-design-guidelines` 三个 SKILL.md。第零步拆出 `DemoSamplePicker`/`ImageUploader`；第一步实现自写 PNG 解码、同类并集、Zhang-Suen 骨架、生成森林长度、最大连通分量主路径、距离变换宽度、PCA 方向与类别规则；第二步实现五类情景、示例预设、±1 px/角度误差区间与严格 JSON 导入导出；第三步新增 `QuantifyPanel` 及子组件、Worker 计算、拖线比例尺、ROI、结果表、预设对比、CSV 与无裂缝空状态。浏览器用本机 Chrome 无头 CDP（内置浏览器不可见）在 1440/390 px 实测；修复了 ROI 代理克隆、面积占比量纲、主路径 Infinity、移动端表格截断与 CSV 下载问题。
+- 改动文件：`frontend/src/components/DemoSamplePicker.vue`、`frontend/src/components/ImageUploader.vue`、`frontend/src/components/quantify/*`、`frontend/src/composables/useQuantifyGeometry.ts`、`frontend/src/lib/quantify/*`、`frontend/src/views/RecognitionView.vue`、`frontend/tests/quantify*.spec.ts`、`frontend/tests/Quantify*.spec.ts`、`README.md`、`docs/qoder-process.md`、`docs/qoder-dialog-log.md`
+- 运行命令与结果：`vue-tsc` 通过；`vitest` 25 文件 131 passed；常规与 `VITE_DEMO_MODE=true` 构建均通过；dist 无密钥/本机路径；后端 `pytest` 75 passed / 9 skipped、`ruff`/`mypy` 通过。浏览器比例尺 1.78 mm/px、相机 0.089、无人机 30 m 8.57、机械臂 0.160（±10° 0.152–0.173）、ROI 分母 120,000 px，导入非法值被拒、CSV 下载成功，未处理异常为 0。
+- 提交：`18cf684`、`3484747`、`cead5a8`、`33747f2`、`6447ff3`，情景切换清理与文档日志见后续提交
+- 未完成/待确认：本轮未重新发布 Qoder Sites；演示站暂无裂缝样例，未新增样例；Worker 大图未做耗时基准；主路径只取最大连通分量；宽度为距离变换近似。

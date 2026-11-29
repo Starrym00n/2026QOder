@@ -433,3 +433,98 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 - 11.7 MB 单文件上限未单独构造测试；静态站不使用模型文件。
 - 演示样例为已确认的墙面试块照片，模型输出以大面积 `repair` 为主；页面已注明框面积不代表病害面积、结果需人工复核。
 - Qoder Sites 首次发布深链 404 已通过 hash 路由解决；若后续要 clean URL，需平台确认支持 SPA 回退后改回 history 路由。
+
+## 2026-11-30：病害识别页参数化量化估算
+
+本轮按 Qoder 技能约束阅读了 `.qoder/skills/vue-best-practices/SKILL.md`（含 reactivity、sfc、component-data-flow、composables 四个引用）、`.qoder/skills/frontend-design/SKILL.md` 与 `.qoder/skills/web-design-guidelines/SKILL.md`。只做软件展示，不接入真实设备，不新增 npm 依赖，不改后端、接口契约、`assets/gadaseg/metrics.json`、`tests/reference/`、`models/`。
+
+### 第零步：拆分识别页（`18cf684`）
+
+- 新增 `DemoSamplePicker.vue` 与 `ImageUploader.vue`，把演示样例选择区、上传区从 `RecognitionView.vue` 拆出；页面只保留状态协调。
+- 行为与测试不变：`RecognitionView` 939 → 775 行；`vue-tsc` 通过，`vitest` 98 passed，`vite build` 通过。
+
+### 第一步：像素几何量（`3484747`、`cead5a8`）
+
+`frontend/src/lib/quantify/`：
+
+- `mask.ts`：自行解析 base64 PNG 的 IHDR/IDAT/IEND，使用浏览器/Node 原生 `DecompressionStream('deflate')` 解压，支持 8 位 LA/RGBA、非隔行；按 alpha ≥ 128 判定前景。按 x/y 偏移贴回整图；同类实例先并集再统计，重叠像素只计一次；ROI 只保留矩形内像素。
+- `geometry.ts`：
+  - Zhang-Suen 细化；骨架总长取骨架图的**最小生成森林**长度（先正交边，再对角边 √2），避免交叉点把对角捷径重复计入；
+  - 最长主路径取**像素最多的连通分量**，用两次 Dijkstra（8 邻域，对角 √2）求图直径；多块不连通掩膜不再产生 Infinity；
+  - 最大宽度 = 2 × 精确欧氏距离变换（Felzenszwalb）最大内切半径，页面注明为近似口径；
+  - 平均宽度 = 面积 / 骨架总长；方向为前景像素 PCA 长轴，归一到 [0, 180)。
+- 阈值与常量：`DEFAULT_MIN_WIDTH_PX = 2`、`MIN_MEASURABLE_WIDTH_PX = 2`、`DEFAULT_ANGLE_ERROR_DEG = 5`。
+- 类别规则（`classes.ts`）：crack 输出长度/最大宽度/平均宽度；exposed bar 与 fall-block/repair/stains/water stain 输出面积与占比，exposed bar 额外输出可见长度；pipe/steel-joint/seam 为构件类、不做病害量化；mark 归入“其他/待确认”，原因均在界面显示。
+
+合成图误差（`tests/quantifyGeometry.spec.ts`，断言阈值写在测试中）：
+
+| 合成图 | 期望 | 实测 | 误差/说明 |
+| --- | --- | --- | --- |
+| 40×3 水平线 | 面积 120、骨架 39、平均宽 3、最大宽 3、方向 0° | 面积 120、骨架 36、平均宽 3.33、最大宽 4、方向 0° | 端点被细化吃掉约 3 px（−7.7%）；宽度 +1 px；面积精确 |
+| 45° 单像素线 | 骨架 39√2≈55.154、方向 45° | 55.154、45° | 长度误差 < 0.01 px；平均宽 0.73 px，低于 2 px 阈值 |
+| 分叉 T 形 | 骨架 60、主路径 40 | 骨架 60、主路径 40 | 与解析值一致 |
+| 40×20 带 10×10 空洞 | 面积 700、周长 160 | 700、160 | 精确 |
+| 空掩膜 / 单像素线 | 零值 / 宽度不可测 | 零值 / 宽度不可测 | 门槛 2 px 生效 |
+
+测试断言允许的误差：水平线骨架 35–40、平均宽 2.8–3.6、最大宽 3–5；斜线长度 ±2 px、方向 44–46°；分叉骨架 58–62、主路径 39–41 px。
+
+### 第二步：设备情景与参数（`33747f2`）
+
+`scenarios.ts` 集中定义情景、公式、字段范围、预设与导入导出：
+
+| 情景 | 公式 | 示例预设 | 示例 mm/px |
+| --- | --- | --- | --- |
+| 手持/固定相机 | D·p/f | 手机近拍 0.3 m；固定相机 1 m | 0.0894；0.2875 |
+| 机械臂近拍 | (D·p/f)/cosθ | 0.5 m、20° 倾角 | 0.1596（±5° 区间 0.1555–0.1655；±10° 为 0.1523–0.1732） |
+| 无人机 | H·p/f | 5 m 近距；30 m 普查 | 1.4286；8.5714 |
+| 爬壁/地面机器人 | D·p/f | 贴壁 0.4 m | 0.2000 |
+| 参照物比例尺 | 真实长度/像素长度 | 自定义；示例 100 mm | 未填像素长度前不给出 |
+
+- 所有预设均标注“示例参数，不对应具体设备型号”；无人机界面提示 H 是相机到受检表面的距离，不是飞行高度。
+- 导入 JSON 校验 `schema_version`、情景、字段名、单位（字段名直接含 mm/px/°）、取值范围与角度误差 0–45°；不合法时逐项提示且不修改原状态。导出含 `schema_version`、情景、预设 ID、角度误差与参数。
+- 误差区间：长度/面积按边界 ±1 px 传播；机械臂额外按倾角 ±误差传播；面积占比对分子分母同时换算并截断到 [0, 100%]。
+
+### 第三步：展示（`6447ff3`，后续清理 `fix(frontend)`）
+
+- 新增 `QuantifyPanel.vue`、`ScenarioForm.vue`、`ImageMeasureCanvas.vue`、`QuantifyResults.vue`；`RecognitionView.vue` 只引入面板并传 `result`/`imageUrl`，没有量化逻辑。
+- 参照物比例尺支持在图上拖线（SVG 指针事件）并自动写入像素长度，也可手动输入像素长度；ROI 支持拖框或输入 x/y/宽/高。两者都有数字输入作为键盘替代。
+- 结果按类别并列像素量（面积、骨架总长、主路径、平均/最大宽、方向）与物理估算（mm、mm²、%），附误差区间、分母口径、规则原因；宽度 <2 px 时只报告长度与面积并写明阈值。
+- 预设对比表列出各情景 mm/px 与 2 px 对应物理宽度，说明近拍/普查各自适合的量级；CSV 导出含情景、参数 JSON、角度误差、mm/px、类别、规则、指标、估算值、上下限、单位、面积分母与估算说明。
+- 像素几何在 `geometry.worker.ts` 中计算；无 Worker 的测试环境退回主线程。每次请求独立 Worker，过期请求按序号丢弃。
+- 未检出裂缝时显示“本图未检出裂缝，长度与宽度估算不适用；面状类的面积估算照常显示”。
+
+### 浏览器验证
+
+用本机 Chrome 无头模式，经 CDP 在 1440 px 与 390 px 宽度实际操作（内置浏览器此时不可见）：
+
+- 参照物比例尺：拖线 563.0 px + 真实长度 1000 mm → 1.78 mm/px；repair 面积 2,870,514.15 mm²（2,849,824.43–2,891,203.87），占比 98.73%（98.01–99.44%）。
+- 情景切换：手机近拍 0.089 mm/px，无人机 30 m 8.57 mm/px，机械臂 0.5 m/20° 0.160 mm/px（±10° 区间 0.152–0.173）。
+- ROI：400×300 = 120,000 px，分母切换为 ROI，占比 100%（98.83–100%）。
+- 导入：越界 `pixelSizeMm=0.00001` 被拒绝并提示范围；合法相机参数导入后 0.288 mm/px、工作距离 1000 mm。
+- CSV：点击“导出 CSV”成功下载，表头含情景、参数 JSON、mm/px、类别、规则、指标、上下限、单位、面积分母与估算说明。
+- 切换样例 02/03 后结果随预计算 JSON 更新；样例 03 同时显示 repair 与 water stain，仍未检出裂缝并显示空状态。
+- 控制台/未处理 Promise 异常：最终为 0。移动端 390 px 下结果表溢出为 0（已改为卡片式布局）。
+- 截图（`var/` 不入库）：`quantify-desktop-scale.png`、`quantify-desktop-camera.png`、`quantify-desktop-roi.png`、`quantify-mobile-scale.png`。
+
+### 返工记录
+
+- 主路径曾为 `∞`：多块同类掩膜形成不连通骨架，Dijkstra 把不可达节点当最远点；改为最大连通分量后修复，并补测试（`cead5a8`）。
+- ROI 传给 Worker 时是 Vue 响应式代理，触发 `DataCloneError`；改为传普通对象。
+- 面积占比曾把 mm² 除以像素分母，量纲错误；改为分子分母都换算成物理面积，并将占比截断到 100%。
+- 移动端 720 px 最小宽度表格被横向截断；改为 640 px 以下卡片式表格。
+- CSV 锚点未挂到 DOM 且立即 revoke URL，下载不稳定；改为挂载后点击并延迟撤销。
+
+### 验证结果
+
+- `npm run typecheck`：通过。
+- `npm test`：25 个文件、131 个测试通过（新增掩膜解码、几何、情景、结果视图与面板测试）。
+- `npm run build`：通过；`VITE_DEMO_MODE=true npm run build`：通过；仅有既有 OverviewView 大 chunk 提示。
+- `dist` 扫描：未发现 `local-test-token`、本机路径、`2026Gadagada` 或 `127.0.0.1:8000`。
+- 后端未改，复跑 `pytest` 75 passed / 9 skipped；`ruff`、`mypy` 通过。
+- 按 web-design-guidelines 自查：补表单 `name`/`autocomplete`、`:focus-visible`、图片宽高、数字等宽；拖拽均有数字输入替代，错误有 `role="alert"`，空状态与异步状态有说明。
+
+### 演示样例与未完成
+
+- **演示站暂无裂缝样例**；未伪造掩膜、未伪造识别结果、未新增样例。裂缝算法正确性由合成图测试证明，演示样例无裂缝时显示空状态。
+- 本轮未重新发布 Qoder Sites；`VITE_DEMO_MODE=true` 构建已通过，等待确认后再发布并用手机流量复查公网链接。
+- Worker 大图耗时未做基准；最长主路径取最大连通分量，多个同等大小裂缝时只报告其中最大一块；宽度为距离变换近似，不等同规范测点宽度。
