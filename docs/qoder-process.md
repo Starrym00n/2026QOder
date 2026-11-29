@@ -306,3 +306,31 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 
 - 全画幅框仍会分配接近整图大小的掩膜；这是“结果不变”前提下的下界。
 - CUDA 未实测；NMS 仍是 Python 逐类实现，未做 C++/向量化替换。
+
+## 2026-11-29：浏览器复核掩膜修复（第一步）
+
+### 环境
+
+- 后端：`XUNZHENG_API_TOKEN` 与 `XUNZHENG_PROJECTS=demo` 使用本地测试值，CPU 推理。
+- 前端：`npm run dev`（5173），临时链接 ICT 的 `node_modules`；核对结束后停止两个服务并删除链接。
+- 两张 T10 valid 图（640×640）：`-2023-04-03-154007_jpg.rf.a9ca…`（参照 31 实例）与 `-2023-03-29-154414_jpg.rf.4bb2…`（参照 10 实例）。
+
+### 观察结果
+
+- 31 实例图：页面显示 31 个实例，与参照实例数一致；隐藏外接框后可见 pipe、steel-joint、water stain 的掩膜沿实际形状着色，不再整框填色。
+- 掩膜数据：在同一浏览器内调用该图推理接口，前 8 个实例的前景 alpha 面积 / 外接框面积 = 0.447–0.894，alpha 仅 0/255、无半透明，确认掩膜不是实心矩形。
+- 显示切换：关闭“掩膜”后只剩框与标签；关闭“外接框”后只剩形状掩膜；标签位于框左上角，位置符合预期。
+- 阈值：conf 从 0.25 调到 0.5 后旧结果被清空；重新识别实例数由 31 降为 24，符合阈值过滤。随后恢复 0.25。
+- 10 实例图：页面显示 10 个实例，与参照一致；首个 pipe score 0.975、框 453,368,640,640，与参照 0.97534 / 453.01,368,640,640 一致。
+- 控制台无应用报错；唯一警告来自核对脚本自身的 `getImageData` 未设 `willReadFrequently`，与应用无关。
+
+### 截图（`var/` 不入库）
+
+- `var/manual-check/step1-31-instances-overlay.png`
+- `var/manual-check/step1-mask-off-boxes-on.png`
+- `var/manual-check/step1-mask-on-boxes-off.png`
+- `var/manual-check/step1-10-instances-overlay.png`
+
+### 结论
+
+- 掩膜按实际形状着色、框与标签位置正确、掩膜/外接框切换与阈值调整均正常；未发现需要修改的问题。
