@@ -1,15 +1,18 @@
 {
+  "version": "2026-11-29 v3.9 冻结版",
   "model": {
     "id": "gadaseg-t10-r800",
     "file": "models/gadaseg-t10-r800.onnx",
-    "sha256": "69bd6bb5e321d0820e2a83bb9ff476c3923d505dd31a60618e006103c1872dbc",
+    "seed": 43,
+    "sha256": "4f42dd591377217801631fd0e4b46d3258c961c07cf294c21edb183337d49722",
+    "checkpoint_sha256": "c3b5dc44f026364d20b07da7851cf5c6b8f92782868e1340d5d0575ccb30c8d9",
     "base": "YOLO11n-seg（Ultralytics，AGPL-3.0）",
     "config": "800 输入 + GhostNetV3 式重参数化（R），部署时合并",
-    "seed": 42,
-    "protocol": "five-ten-v3.8",
+    "protocol": "five-ten-v3.8 训练 / v3.9 冻结",
     "opset": 17,
     "params": 2836518,
     "gflops": 9.6,
+    "gflops_note": "GFLOPs 为 640 输入口径（Ultralytics fused summary）",
     "classes": [
       "crack",
       "exposed bar",
@@ -23,24 +26,34 @@
       "water stain"
     ]
   },
-  "scope": "T10 valid 247 张；按数据集发布划分；test 集未评价（test_evaluated=false）。实验室验证集口径，非现场验收。",
-  "accuracy_onnx_s42": {
-    "mask_AP50": 88.8,
-    "mask_AP50_95": 62.85,
-    "weak_mask_AP50_95_M1": 48.47,
-    "box_AP50_95": 71.23,
+  "selection_rule": "各模型取 3 个 seed 中 valid M2 最高者，同时并列 3 seed 均值；规则在看过 valid 后统一确定，非预登记。禁止从不同模型或 seed 挑选单项拼成最佳值。",
+  "scope": "T10 valid 247 张；按数据集发布划分。test 125 张仅在冻结后评价一次（见 test_once）。实验室口径，非现场验收。",
+  "accuracy_valid_s43": {
+    "runtime": "PyTorch FP32（U 口径）",
+    "mask_P": 89.43,
+    "mask_R": 86.13,
+    "mask_AP50": 89.86,
+    "mask_AP50_95": 63.2,
+    "weak_mask_AP50_95_M1": 49.61,
+    "box_AP50_95": 72.05,
     "per_class_mask_AP50_95": {
-      "crack": 40.46,
-      "exposed bar": 44.93,
-      "fall-block": 89.55,
-      "mark": 43.69,
-      "pipe": 87.74,
-      "repair": 66.03,
-      "seam": 45.35,
-      "stains": 56.78,
-      "steel-joint": 91.39,
-      "water stain": 62.6
+      "crack": 40.15,
+      "exposed bar": 42.09,
+      "fall-block": 90.17,
+      "mark": 50.58,
+      "pipe": 87.49,
+      "repair": 67.63,
+      "seam": 45.94,
+      "stains": 56.16,
+      "steel-joint": 91.04,
+      "water stain": 60.78
     }
+  },
+  "accuracy_onnx_s43": {
+    "mask_AP50": 89.85,
+    "mask_AP50_95": 63.14,
+    "weak_mask_AP50_95_M1": 49.56,
+    "note": "同一权重导出 ONNX 后的 valid 评价，与 PyTorch 差 ≤0.06 点"
   },
   "accuracy_onnx_3seed": {
     "seeds": [
@@ -54,43 +67,79 @@
       87.94
     ],
     "mask_AP50_mean": 88.86,
-    "note": "3 seed 的 ONNX 评价；训练记录中 PyTorch 口径 3 seed 均值为 88.86（87.94—89.86）"
-  },
-  "onnx_vs_pytorch_s42": {
-    "mask_AP50": [
-      88.78,
-      88.8
-    ],
-    "mask_AP50_95": [
-      62.82,
-      62.85
+    "mask_AP50_95_each": [
+      62.85,
+      63.14,
+      62.13
     ]
   },
+  "test_once": {
+    "images": 125,
+    "frozen": "2026-11-29",
+    "freeze_sha256": "0feb2dc226649a9b34712e519aaea7c656061e509467852e5cbf01429d97cacd",
+    "gadaseg_r800_s43": {
+      "mask_P": 85.5,
+      "mask_R": 87.3,
+      "mask_AP50": 87.95,
+      "mask_AP50_95": 60.77,
+      "weak_mask_AP50_95_M1": 39.19,
+      "per_class_mask_AP50_95": {
+        "crack": 39.89,
+        "exposed bar": 45.57,
+        "fall-block": 89.25,
+        "mark": 44.92,
+        "pipe": 82.59,
+        "repair": 70.94,
+        "seam": 54.23,
+        "stains": 27.08,
+        "steel-joint": 91.59,
+        "water stain": 61.67
+      }
+    },
+    "baseline_b640_s44": {
+      "mask_P": 82.6,
+      "mask_R": 86.6,
+      "mask_AP50": 87.0,
+      "mask_AP50_95": 58.67,
+      "weak_mask_AP50_95_M1": 29.8
+    },
+    "delta_vs_baseline": {
+      "mask_AP50_95": 2.1,
+      "weak_mask_AP50_95_M1": 9.39
+    },
+    "required_caveats": [
+      "冻结后一次性评价",
+      "单次划分、样本有限（stains 仅 4 张图 13 个实例），不作显著性声称",
+      "test 封存包第二次查看（v3.7 P4 曾评另一批权重）",
+      "最佳单模型按统一规则选取，须与 3 seed 均值并列"
+    ],
+    "note": "P/R 取自 ICT 报告表（%，一位小数），其余由 test JSON 计算"
+  },
   "latency": {
-    "device": "NVIDIA GeForce RTX 4090",
+    "device": "RTX 4090",
     "runtime": "onnxruntime CUDA EP",
     "batch": 1,
     "imgsz": 800,
     "images": 247,
     "warmup_excluded": 10,
     "P50_ms": {
-      "preprocess": 2.94,
-      "inference": 2.66,
-      "postprocess": 1.15,
-      "segment_sum": 6.76,
-      "wall_total": 8.76
+      "segment_sum": 7.04
     },
-    "note": "6.76ms 为分段和（预处理+前向+后处理）；端到端墙钟 P50 为 wall_total。CPU/浏览器延迟未实测。"
+    "measured_on": "2026-11-28 bjb1 同时段基线测速，s42 权重（与 s43 结构相同）",
+    "note": "分段和 = 预处理+前向+后处理；不含读图。CPU/浏览器延迟未实测。11-27 单独测速为 6.76 ms，以同时段对比口径 7.04 为准"
   },
   "eval_params": {
     "conf": 0.001,
     "iou": 0.7,
     "max_det": 300,
+    "mask_ratio": 2,
+    "overlap_mask": false,
     "note": "评价口径；展示工作点 conf=0.25、retina_masks=True"
   },
   "sources": [
-    "ICT 项目 var/training-results/five-ten-v38end-20261127/deploy-r800/R-s4{2,3,4}-800-onnx.json",
-    "同目录 R-s42-800-timing-onnx.json",
-    "ICT docs/development/GadaSeg报告数据呈现方案-2026-11-26.md 第11节（参数量、GFLOPs、3 seed 均值）"
+    "ICT var/training-results/metrics-20261127/GadaSeg-R800-s43.json",
+    "ICT var/training-results/five-ten-v38end-20261127/deploy-r800/R-s4{2,3,4}-800-onnx.json",
+    "ICT var/verification/five-ten-v39-final/test-T10-GadaSeg-{R800-s43,B640-s44}.json",
+    "ICT docs/development/GadaSeg报告数据呈现方案-2026-11-26.md 第12、14节（参数、GFLOPs、测速、test P/R）"
   ]
 }
