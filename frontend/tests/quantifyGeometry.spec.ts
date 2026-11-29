@@ -61,6 +61,19 @@ describe('像素几何量', () => {
     between(result.longestPathPx, 39, 41)
   })
 
+  it('多个不连通骨架：主路径取最大连通分量，不产生 Infinity', () => {
+    const mask = fill(
+      80,
+      20,
+      (x, y) => (y === 5 && x >= 5 && x <= 44) || (y === 15 && x >= 50 && x <= 59),
+    )
+    const result = measureMask(mask)
+
+    expect(Number.isFinite(result.longestPathPx)).toBe(true)
+    between(result.longestPathPx, 35, 40)
+    between(result.skeletonLengthPx, 40, 55)
+  })
+
   it('空掩膜返回零值且不参与宽度判断', () => {
     const result = measureMask(fill(20, 20, () => false))
 

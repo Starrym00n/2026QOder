@@ -281,31 +281,61 @@ function skeletonLength(skeleton: Uint8Array, width: number, height: number): nu
   return lengthPx
 }
 
-function skeletonMetrics(skeleton: Uint8Array, width: number, height: number): SkeletonMetrics {
-  let first = -1
-  for (let index = 0; index < skeleton.length; index += 1) {
-    if (skeleton[index]) {
-      first = index
-      break
+/** 返回骨架中像素最多的连通分量；主路径只在该分量上计算。 */
+function largestComponent(
+  skeleton: Uint8Array,
+  width: number,
+  height: number,
+): number[] {
+  const visited = new Uint8Array(skeleton.length)
+  let largest: number[] = []
+  for (let start = 0; start < skeleton.length; start += 1) {
+    if (!skeleton[start] || visited[start]) continue
+    const nodes: number[] = []
+    const queue: number[] = [start]
+    visited[start] = 1
+    for (let head = 0; head < queue.length; head += 1) {
+      const node = queue[head]
+      nodes.push(node)
+      const x = node % width
+      const y = (node - x) / width
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (dx === 0 && dy === 0) continue
+          const nx = x + dx
+          const ny = y + dy
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+          const next = ny * width + nx
+          if (skeleton[next] && !visited[next]) {
+            visited[next] = 1
+            queue.push(next)
+          }
+        }
+      }
     }
+    if (nodes.length > largest.length) largest = nodes
   }
-  if (first < 0) return { lengthPx: 0, longestPathPx: 0 }
+  return largest
+}
+
+function skeletonMetrics(skeleton: Uint8Array, width: number, height: number): SkeletonMetrics {
+  const component = largestComponent(skeleton, width, height)
+  if (component.length === 0) return { lengthPx: 0, longestPathPx: 0 }
   const lengthPx = skeletonLength(skeleton, width, height)
+  const first = component[0]
   const startDistance = dijkstra(skeleton, width, height, first)
   let far = first
   let farDistance = 0
-  for (let index = 0; index < startDistance.length; index += 1) {
-    if (skeleton[index] && startDistance[index] > farDistance) {
-      farDistance = startDistance[index]
-      far = index
+  for (const node of component) {
+    if (startDistance[node] > farDistance) {
+      farDistance = startDistance[node]
+      far = node
     }
   }
   const endDistance = dijkstra(skeleton, width, height, far)
   let longestPathPx = 0
-  for (let index = 0; index < endDistance.length; index += 1) {
-    if (skeleton[index] && endDistance[index] > longestPathPx) {
-      longestPathPx = endDistance[index]
-    }
+  for (const node of component) {
+    if (endDistance[node] > longestPathPx) longestPathPx = endDistance[node]
   }
   return { lengthPx, longestPathPx }
 }
