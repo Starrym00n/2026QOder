@@ -129,3 +129,53 @@
 - 运行命令与结果：每个问题后均跑后端 `pytest` / `ruff` / `mypy`、参照测试（6 passed）、前端 `vue-tsc` / `vitest`（最终 84 passed）/ `vite build`。最终后端 71 passed / 9 skipped；参照 59/59；6000²/30 实例掩膜基准 1171.9 ms/258.2 MB → 138.7 ms/107.6 MB。
 - 提交：`90ba9cd`、`dd8d04a`、`18b13cd`
 - 未完成/待确认：参照无掩膜像素，无法逐像素验证形状；6000×6000 ROI 与整图上采样存在固定点插值边界差异（面积差 0.011%，参照 0.00%）；全画幅框仍分配整图大小掩膜；NMS 未替换为 C++/向量化实现。
+
+### 2026-11-29 10:48 浏览器复核掩膜、掩膜IoU参照测试与test指标展示
+
+- 用户原文：
+
+> 【背景】
+> 仓库已切换到 v3.9 冻结部署模型 GadaSeg R800-s43（models/gadaseg-t10-r800.onnx，SHA-256 4f42dd59…49722）。有两份数据已更新：
+> - assets/gadaseg/metrics.json：新增 accuracy_valid_s43、accuracy_onnx_s43、test_once 等字段。
+> - tests/reference/gadaseg_t10_r800_ultralytics.json：5 张图、64 个实例，每个实例新增 mask_rle。
+> 先读 AGENTS.md 和 .qoder/rules/contest.md（规则已更新：允许展示冻结后的 test 结果，但必须附带说明），并遵守其中所有约束。每一步单独提交，提交前跑一遍验证。
+>
+> 【第一步：在浏览器里确认掩膜修复（最优先）】
+> 1. 按 README 启动后端（XUNZHENG_API_TOKEN、XUNZHENG_PROJECTS 用本地测试值）和前端 npm run dev（临时链接 ICT 的 node_modules，用完删除链接，删除方法按 AGENTS.md）。
+> 2. 在「病害识别」页上传 1–2 张 T10 valid 图（D:\Dataset\ICT\10类\concret(dst3975)\images\valid），确认三点：
+>    - 掩膜按实际形状着色，不再是实心矩形；
+>    - 框和标签位置正确；
+>    - 切换掩膜/外接框、调整阈值都正常。
+> 3. 截图保存到 var/manual-check/（不入库），在 docs/qoder-process.md 里记录观察结果。发现问题先报告，不要直接改。
+> 4. 测试结束后关闭所有服务。
+>
+> 【第二步：参照测试增加逐像素掩膜 IoU】
+> - 在 tests/test_gadaseg_reference.py 中，用 mask_rle 解码出参照掩膜。格式定义见 JSON 里的 mask_rle_format 字段：COCO 未压缩 RLE，按列优先，counts 从 0 的游程开始。不引入 pycocotools，自己写一个小解码函数，并为它补单元测试。
+> - 把我们输出的裁剪掩膜（PNG + x/y 偏移）还原成整图，与参照掩膜逐实例计算 IoU，要求每个实例 IoU ≥ 0.99。
+> - 配对规则不变：同类别、框 IoU ≥ 0.5、贪心匹配。差异表新增一列"掩膜 IoU"。
+> - 如果有实例达不到阈值，先输出差异并分析原因，不要放宽阈值，也不要修改参照数据。
+>
+> 【第三步：识别页展示冻结后 test 结果】
+> - 从 metrics.json 读取，不手抄数字。在指标区新增"冻结后一次性 test"小节，展示：
+>   - test_once.gadaseg_r800_s43 的 Mask AP50、M2、弱类 M1；
+>   - 相对原配置的提升（delta_vs_baseline：M2 +2.10、M1 +9.39）。
+> - 必须同时显示 test_once.required_caveats 里的全部说明，不能折叠或隐藏。
+> - valid 部分改为"最佳单模型 s43"和"3 seed 均值"并列显示，口径标注清楚。延迟显示 latency.P50_ms.segment_sum（7.04 ms），注明 RTX 4090 和分段和口径。
+> - 页面上不出现任何 metrics.json 之外的数字。
+> - 补组件测试：test 小节存在，四条说明齐全，数字与 metrics.json 一致。
+> - RecognitionView.vue 已有 856 行，这一节请做成独立组件（例如 MetricsPanel.vue），不要继续往原文件里加。
+>
+> 【约束】
+> - 不改 tests/reference/、assets/gadaseg/ 下的数据和 models/ 下的文件；不往 ICT 环境装任何东西；这一轮不做 Qoder Sites 部署。
+> - 验证按 AGENTS.md 第 5 节执行，参照测试要设置 GADASEG_REF_IMAGES 跑真实对比。
+> - 对话日志照常追加。
+>
+> 【交付】
+> 每一步分别给出：改动文件、提交哈希、测试输出（通过/跳过/失败数）、第二步每张图的最小掩膜 IoU、第一步的浏览器观察结论和截图文件名，最后列出未完成项。
+
+- 模式：Agent
+- 执行摘要：三步分别提交。第一步启动后端与 Vite，用浏览器上传 2 张 T10 valid 图，确认掩膜按形状着色、框标签位置、掩膜/框切换与阈值调整正常，截图存 `var/manual-check/`；第二步在参照测试中自行解码 COCO 未压缩 RLE，把裁剪掩膜贴回整图后逐实例校验 IoU≥0.99，并补 4 个解码器/数据测试；第三步抽出 `MetricsPanel.vue`，valid 改为 s43 单模型与 3 seed 均值并列，新增冻结后一次性 test 与四条 caveat，延迟改用 7.04 ms 分段和口径。
+- 改动文件：`docs/qoder-process.md`、`tests/test_gadaseg_reference.py`、`frontend/src/components/MetricsPanel.vue`、`frontend/src/views/RecognitionView.vue`、`frontend/tests/MetricsPanel.spec.ts`、`README.md`
+- 运行命令与结果：后端 `pytest` 75 passed / 9 skipped、`ruff`、`mypy` 通过；参照测试（设置 `GADASEG_REF_IMAGES`）10 passed，64/64 配对，每张图 `min_mask_iou=1.000000`；前端 `vue-tsc` 通过、`vitest` 17 文件 88 passed、`vite build` 通过。
+- 提交：`f031fac`、`c19ad9c`、`f6b5251`
+- 未完成/待确认：Qoder Sites 部署本轮未做；CUDA 用例仍跳过；test 仅展示聚合指标，未展示 per-class 明细（本轮未要求）。
