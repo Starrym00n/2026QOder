@@ -1,8 +1,8 @@
 """与 Ultralytics 官方后处理参照输出对齐的校准测试。
 
-参照 JSON 只提供 bbox、score、类别与 mask_area_px，没有掩膜像素，
-因此这里只能验证掩膜面积，不能验证掩膜形状。图片不复制进仓库，
-由环境变量 `GADASEG_REF_IMAGES` 指向本地目录。
+参照 JSON 提供 bbox、score、类别、mask_area_px 与 COCO 未压缩 RLE 掩膜；
+这里逐实例还原整图掩膜并计算逐像素 IoU，验证形状而不只是面积。
+图片不复制进仓库，由环境变量 `GADASEG_REF_IMAGES` 指向本地目录。
 """
 
 import hashlib
@@ -32,6 +32,7 @@ SCORE_TOLERANCE = 0.01
 BBOX_TOLERANCE = 2.0
 AREA_TOLERANCE = 0.03
 PAIR_IOU = 0.5
+MASK_IOU = 0.99
 
 
 def sha256(path: Path) -> str:
@@ -53,6 +54,49 @@ def box_iou(left: tuple[float, ...], right: tuple[float, ...]) -> float:
         - intersection
     )
     return intersection / union if union > 0 else 0.0
+
+
+def decode_rle(rle: dict[str, Any]) -> np.ndarray:
+    """把 COCO 未压缩 RLE 解码为 shape=(h, w) 的布尔掩膜。
+
+    `counts` 为 0/1 交替游程，从 0 游程开始，按列优先（Fortran 顺序）
+    展开；游程总长必须等于 h×w，否则视为参照数据损坏。
+    """
+    height, width = (int(value) for value in rle["size"])
+    total = height * width
+    flat = np.zeros(total, dtype=bool)
+    position = 0
+    foreground = False
+    for count in rle["counts"]:
+        if not isinstance(count, int) or count < 0:
+            raise ValueError("RLE counts 必须为非负整数")
+        if position + count > total:
+            raise ValueError("RLE counts 超出掩膜尺寸")
+        if foreground:
+            flat[position : position + count] = True
+        position += count
+        foreground = not foreground
+    if position != total:
+        raise ValueError("RLE counts 总长与掩膜尺寸不符")
+    return flat.reshape((height, width), order="F")
+
+
+def full_mask(
+    mask: np.ndarray, offset: tuple[int, int], width: int, height: int
+) -> np.ndarray:
+    """把按外接框裁剪的掩膜按原图偏移贴回整图，未覆盖区域为 False。"""
+    canvas = np.zeros((height, width), dtype=bool)
+    x, y = offset
+    canvas[y : y + mask.shape[0], x : x + mask.shape[1]] = mask
+    return canvas
+
+
+def mask_iou(left: np.ndarray, right: np.ndarray) -> float:
+    """计算两张整图布尔掩膜的逐像素交并比；两者均为空时记为 1。"""
+    union = int(np.count_nonzero(left | right))
+    if union == 0:
+        return 1.0
+    return int(np.count_nonzero(left & right)) / union
 
 
 @pytest.fixture(scope="module")
@@ -120,6 +164,8 @@ def test_matches_ultralytics_reference(
             "score": float(item.detection.score),
             "bbox": tuple(float(value) for value in item.detection.bbox),
             "area": int(np.count_nonzero(np.asarray(item.mask))),
+            "mask": np.asarray(item.mask, dtype=bool),
+            "offset": item.offset,
         }
         for item in prediction.instances
     ]
@@ -132,21 +178,33 @@ def test_matches_ultralytics_reference(
         }
         for item in entry["instances"]
     ]
+    ref_masks = [decode_rle(item["mask_rle"]) for item in entry["instances"]]
+    for reference_mask in ref_masks:
+        assert reference_mask.shape == (image.height, image.width), (
+            f"参照掩膜尺寸与原图不一致：{entry['image']}"
+        )
+    ours_masks = [
+        full_mask(item["mask"], item["offset"], image.width, image.height)
+        for item in ours
+    ]
     pairs, unmatched_ours, unmatched_refs = _pair(ours, refs)
 
     rows: list[str] = []
     max_score = max_bbox = max_area = 0.0
+    min_mask = 1.0
     for ours_index in unmatched_ours:
         item = ours[ours_index]
         rows.append(
             f"{entry['image']} | 未配对 ours | cls={item['class_id']} "
-            f"score={item['score']:.4f} bbox={item['bbox']} area={item['area']}"
+            f"score={item['score']:.4f} bbox={item['bbox']} area={item['area']} | "
+            "mask IoU -"
         )
     for refs_index in unmatched_refs:
         item = refs[refs_index]
         rows.append(
             f"{entry['image']} | 未配对 ref | cls={item['class_id']} "
-            f"score={item['score']:.4f} bbox={item['bbox']} area={item['area']}"
+            f"score={item['score']:.4f} bbox={item['bbox']} area={item['area']} | "
+            "mask IoU -"
         )
     for ours_index, refs_index, _ in pairs:
         left = ours[ours_index]
@@ -154,30 +212,94 @@ def test_matches_ultralytics_reference(
         score_delta = abs(left["score"] - right["score"])
         bbox_delta = max(abs(a - b) for a, b in zip(left["bbox"], right["bbox"]))
         area_delta = abs(left["area"] - right["area"]) / max(right["area"], 1)
+        intersection = mask_iou(ours_masks[ours_index], ref_masks[refs_index])
         max_score = max(max_score, score_delta)
         max_bbox = max(max_bbox, bbox_delta)
         max_area = max(max_area, area_delta)
+        min_mask = min(min_mask, intersection)
         if (
             score_delta > SCORE_TOLERANCE
             or bbox_delta > BBOX_TOLERANCE
             or area_delta > AREA_TOLERANCE
+            or intersection < MASK_IOU
         ):
             rows.append(
                 f"{entry['image']} | cls={left['class_id']} | "
                 f"score {left['score']:.4f}/{right['score']:.4f} (d={score_delta:.4f}) | "
                 f"bbox dmax={bbox_delta:.2f}px | "
-                f"area {left['area']}/{right['area']} (rel={area_delta:.2%})"
+                f"area {left['area']}/{right['area']} (rel={area_delta:.2%}) | "
+                f"mask IoU {intersection:.6f}"
             )
     if len(ours) != len(refs) and not unmatched_ours and not unmatched_refs:
-        rows.append(f"{entry['image']} | 实例数 ours={len(ours)} ref={len(refs)}")
+        rows.append(
+            f"{entry['image']} | 实例数 ours={len(ours)} ref={len(refs)} | mask IoU -"
+        )
     print(
         f"{entry['image']}: ours={len(ours)} ref={len(refs)} pairs={len(pairs)} "
-        f"max_score={max_score:.6f} max_bbox={max_bbox:.3f}px max_area={max_area:.2%}"
+        f"max_score={max_score:.6f} max_bbox={max_bbox:.3f}px max_area={max_area:.2%} "
+        f"min_mask_iou={min_mask:.6f}"
     )
     if rows:
         pytest.fail(
-            "参照差异（阈值：score<=0.01, bbox<=2px, area<=3%）\n" + "\n".join(rows)
+            "参照差异（阈值：score<=0.01, bbox<=2px, area<=3%, mask IoU>=0.99）\n"
+            + "\n".join(rows)
         )
+
+
+def _encode_rle(mask: np.ndarray) -> dict[str, Any]:
+    """测试用最小编码器：按列优先生成从 0 游程开始的 counts。"""
+    counts: list[int] = []
+    foreground = False
+    run = 0
+    for value in mask.reshape(-1, order="F"):
+        bit = bool(value)
+        if bit == foreground:
+            run += 1
+        else:
+            counts.append(run)
+            foreground = bit
+            run = 1
+    counts.append(run)
+    return {"size": [int(mask.shape[0]), int(mask.shape[1])], "counts": counts}
+
+
+def test_decode_rle_column_major_pattern() -> None:
+    """固定游程按列优先展开，并从 0 游程开始。"""
+    expected = np.array(
+        [
+            [True, False, False, True],
+            [False, True, False, True],
+            [False, False, True, False],
+        ]
+    )
+    rle = {"size": [3, 4], "counts": [0, 1, 3, 1, 3, 3, 1]}
+    assert np.array_equal(decode_rle(rle), expected)
+
+
+def test_decode_rle_roundtrip() -> None:
+    """不规则掩膜编码后应能逐像素还原。"""
+    rows, columns = np.indices((7, 5))
+    mask = (rows * 3 + columns * 2) % 5 < 2
+    assert np.array_equal(decode_rle(_encode_rle(mask)), mask)
+
+
+def test_decode_rle_rejects_invalid_counts() -> None:
+    """游程为负、溢出或总长不符时拒绝解码。"""
+    with pytest.raises(ValueError):
+        decode_rle({"size": [3, 4], "counts": [0, 1]})
+    with pytest.raises(ValueError):
+        decode_rle({"size": [3, 4], "counts": [0, 100]})
+    with pytest.raises(ValueError):
+        decode_rle({"size": [3, 4], "counts": [0, -1, 13]})
+
+
+def test_reference_mask_rle_matches_area() -> None:
+    """解码面积必须与参照 mask_area_px 一致，防止 RLE 解码错位。"""
+    for entry in REFERENCE["images"]:
+        for item in entry["instances"]:
+            decoded = decode_rle(item["mask_rle"])
+            assert decoded.shape == tuple(item["mask_rle"]["size"])
+            assert int(np.count_nonzero(decoded)) == item["mask_area_px"], entry["image"]
 
 
 def test_reference_dataset_size() -> None:
