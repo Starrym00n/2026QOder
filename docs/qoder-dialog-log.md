@@ -179,3 +179,67 @@
 - 运行命令与结果：后端 `pytest` 75 passed / 9 skipped、`ruff`、`mypy` 通过；参照测试（设置 `GADASEG_REF_IMAGES`）10 passed，64/64 配对，每张图 `min_mask_iou=1.000000`；前端 `vue-tsc` 通过、`vitest` 17 文件 88 passed、`vite build` 通过。
 - 提交：`f031fac`、`c19ad9c`、`f6b5251`
 - 未完成/待确认：Qoder Sites 部署本轮未做；CUDA 用例仍跳过；test 仅展示聚合指标，未展示 per-class 明细（本轮未要求）。
+
+### 2026-11-29 13:30 Qoder Sites 能力实测与病害识别静态演示部署
+
+- 用户原文：
+> 【任务】把「病害识别」演示部署到 Qoder Sites，生成评委点开就能用的公网链接。截止时间 2026-11-30 18:00（北京时间），请按时间优先级推进。先读 AGENTS.md 和 .qoder/rules/contest.md，并遵守全部约束；这一轮允许部署，但不改模型、参照数据和 metrics.json。
+>
+> 【第 0 步：探明 Sites 能力（30 分钟内完成，先汇报再继续）】
+> 1. 查阅 Qoder Sites 官方文档，并用一个最小站点实测以下 6 项：
+>    ① 是否只支持静态文件，能否运行 Python 或 Node 后端；
+>    ② 单个文件和整站的大小上限，模型约 11.7 MB；
+>    ③ 能否设置环境变量或密钥；
+>    ④ 能否对公网公开，以及开启公开的步骤；
+>    ⑤ 是否支持 SPA 路由回退，也就是刷新子页面不报 404；
+>    ⑥ 构建方式：上传 dist 产物，还是由平台执行构建命令。
+> 2. 用手机流量（非本机网络）打开最小站点，确认公网可以访问。
+> 3. 把实测结果写进 docs/qoder-process.md，然后按下面的规则选择路线 A 或 B。只有遇到无法判断的情况才停下来问我。
+>
+> 【路线 A：Sites 能运行 Python 后端】
+> - 部署现有 FastAPI 后端加前端构建产物，同源访问，不需要跨域。
+> - 模型文件通过平台的文件或存储能力放置，启动时照常校验 SHA-256；不把 .onnx 提交进 Git。
+> - 演示访问控制：
+>   - 评委不能被要求输入令牌。新增一个"公开演示模式"，通过环境变量开启，默认关闭；
+>   - 开启后，推理接口只对固定的演示项目开放，并且必须有限流（单 IP 每分钟请求数上限，用具名常量）、图片大小和像素上限（沿用现有常量）；
+>   - 训练相关接口在演示模式下一律关闭；
+>   - 真实令牌只放在平台密钥里，不写进代码、文档或日志。
+> - 为演示模式补测试：限流、关闭的接口、未开启时的行为与现在一致。
+>
+> 【路线 B：Sites 只支持静态站点（预计是这种情况）】
+> - 前端新增"静态演示模式"，通过构建时变量开启，默认关闭，不影响本地联调。
+> - 演示内容是预先算好的样例结果：
+>   - 用当前后端（R800-s43）对样例图推理，把接口返回的 JSON 原样保存到 frontend/public/demo/；
+>   - 生成脚本放在 scripts/，可重复运行，并记录模型 SHA 和生成时间；
+>   - 页面上让用户选择样例图，然后展示叠加结果、实例表格和指标面板，交互与在线识别保持一致；
+>   - 页面要明确写出："演示使用预先计算的结果；在线识别需本地启动后端"。
+> - 样例图：只使用我确认过许可的图片（见下方"需要我提供"）。没有确认之前，先用占位说明把流程跑通，不要擅自使用 T10 数据集里的图片。
+> - 浏览器端实时推理（onnxruntime-web）不在本轮范围内：它需要新增依赖，还要把预处理和后处理移植到 TS，时间不够。可以在文档里列为后续计划。
+>
+> 【两条路线都要做】
+> 1. SPA 路由：配置好刷新子页面不报 404；如果平台不支持回退，就改用 hash 路由。
+> 2. 页面底部注明：模型由 Ultralytics YOLO11 训练（AGPL-3.0）、源码仓库链接 https://github.com/Starrym00n/2026QOder、指标口径来自 metrics.json。
+> 3. 保留"置信度不是结构安全概率，结果需人工复核"的提示。
+> 4. 部署后，用手机和电脑分别检查：首页能打开、识别页能用、指标面板完整显示、刷新子页面不报错、手机宽度下布局正常。截图存到 var/manual-check/deploy-*.png（不入库）。
+> 5. 安全检查：构建产物和公开文件里不能出现令牌、密钥、本机绝对路径或 AK/SK。用 grep 扫描 dist/，并把扫描结果记录下来。
+>
+> 【约束】
+> - 新增依赖前必须先问我。
+> - 不改 models/、tests/reference/、assets/gadaseg/。
+> - 原有测试全部保留并通过；新模式默认关闭，不能改变本地联调的行为。
+> - 分步提交（Conventional Commits）。在 docs/qoder-process.md 记录部署步骤、平台设置和公网链接；对话日志照常追加。
+> - 公网链接生成后，写进 README 和 docs/qoder-process.md。
+>
+> 【需要我提供（遇到时停下来问）】
+> - 可公开展示的样例图（路线 B），或确认可以使用的图片来源。
+> - 平台账号的设置操作，比如开启公网访问，可能需要我在界面上手动完成。
+>
+> 【交付】
+> 第 0 步的实测结论、选择的路线及理由、改动文件、提交哈希、测试输出、公网链接、手机和电脑的检查截图文件名、安全扫描结果，以及未完成项。
+
+- 模式：Agent
+- 执行摘要：先读 AGENTS.md 与比赛规则；查官方文档、内置 qoder.sites 技能并用新建会话实际发布，确认 Sites 仅静态文件 + Deno Edge Functions，不能运行 Python/FastAPI，选择路线 B。用真实 R800-s43 后端对用户确认的 `frontend/public/optical/concrete-specimen.webp` 做 3 个确定性裁切，生成预计算 JSON 与 manifest；实现 `VITE_DEMO_MODE` 演示模式（默认关闭）、样例选择/载入、只读导航、演示横幅与页脚。首次发布 `spa=true` 后 `/recognition` 仍 404，改用 hash 路由（`/#/recognition`）并更新同一站点，刷新正常。用户用手机流量确认可打开。
+- 改动文件：`scripts/generate_demo_samples.py`、`frontend/public/demo/`、`frontend/src/demo/`、`frontend/src/views/RecognitionView.vue`、`frontend/src/layouts/AppShell.vue`、`frontend/src/App.vue`、`frontend/src/router/index.ts`、`frontend/src/components/MetricsPanel.vue`、`frontend/env.d.ts`、`frontend/.env.example`、`.gitignore`、`frontend/tests/`（新增 demoCatalog、RecognitionViewDemo，修改 router）、`README.md`、`docs/qoder-process.md`
+- 运行命令与结果：后端 `pytest` 75 passed / 9 skipped、`ruff`、`mypy` 通过；`ruff check scripts` 通过；前端 `vue-tsc` 通过、`vitest` 19 文件 98 passed、`VITE_DEMO_MODE=true npm run build` 通过（dist 5.6 MB、43 文件、无 source map）；本地/公网 Chrome CDP 1440 与 390 均无横向溢出，样例切换、载入、掩膜开关与 hash 刷新正常；`dist` 安全扫描无本机绝对路径、无 AK/SK/私钥/Bearer 长串、无权重文件，`XUNZHENG_*` 仅为 UI 文案。
+- 提交：`a41650a`、`61850f4`
+- 未完成/待确认：浏览器端 `onnxruntime-web` 实时推理未做（需新增依赖并移植预处理/后处理）；11.7 MB 单文件上限未单独构造测试（静态站不使用模型文件）；演示样例为已确认墙面试块照片，模型输出以大面积 `repair` 为主，页面已注明框面积不代表病害面积、结果需人工复核。
