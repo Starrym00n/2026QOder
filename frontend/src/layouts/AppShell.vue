@@ -365,7 +365,7 @@ function signOut(): void {
             </span>
           </button>
 
-          <OperationManual />
+          <OperationManual v-if="!demo" />
         </div>
       </header>
 

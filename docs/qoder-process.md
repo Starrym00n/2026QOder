@@ -401,7 +401,7 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 - `scripts/generate_demo_samples.py`：核对 `metrics.json` 的模型 SHA-256；用 FastAPI TestClient 在进程内调用真实推理接口；对已确认样图做 3 个确定性裁切；把接口返回的 JSON **原样**写入 `frontend/public/demo/`；`manifest.json` 记录模型 SHA-256、生成时间、样图许可与样例清单。
 - `frontend/src/demo/{config,catalog}.ts`：构建时开关（默认关闭）、清单/结果读取与边界校验。
 - `RecognitionView.vue`：演示模式选择样例、载入预计算 JSON，复用叠加、类别筛选、实例表与指标；在线路径不变。
-- `AppShell.vue` / `App.vue`：演示横幅、只读导航、无需令牌、页脚（AGPL-3.0、源码仓库、`metrics.json` 口径）。
+- `AppShell.vue` / `App.vue`：演示横幅、只读导航（仅识别页）、隐藏缺图的操作文档入口、无需令牌、页脚（AGPL-3.0、源码仓库、`metrics.json` 口径）。
 - `router/index.ts`：演示构建使用 hash 路由；其他业务路由回到识别页。
 - `MetricsPanel.vue`：演示时标注“预计算模型”。
 - 测试：新增 `demoCatalog` 6 个、`RecognitionViewDemo` 3 个、路由 1 个；原有用例保留。
@@ -417,7 +417,7 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 
 - 站点：<https://bridge-inspection-demo-a2pe572vj8t.qoder.zone/>
 - 站点 ID：projectId `01a225c1-7e4b-75ae-8820-d04140daf99d`；siteId `01a225c1-7e4e-7a9d-9c7c-06fc1464419f`。
-- 首次发布 actionId `9b8f36ec-0f2d-4dd7-a574-296c55f2234c`；hash 路由更新 actionId `98668ee0-1cc1-49e2-84aa-c8bc95b972cb`；两次均 `publication_completed`、`published=true`，访问模式 `public`。
+- 首次发布 actionId `9b8f36ec-0f2d-4dd7-a574-296c55f2234c`；hash 路由更新 actionId `98668ee0-1cc1-49e2-84aa-c8bc95b972cb`；隐藏操作文档入口更新 actionId `f3b6e1d0-75e0-4a0f-bc22-9605da676f5e`；三次均 `publication_completed`、`published=true`，访问模式 `public`。
 - 平台设置：静态站点，无 Functions/数据库/Secret；`webDirectory=dist`；`spa=true`；hash 路由兜底。
 - 线上核对：根路径 200，引用 `assets/index-t1AsqWx4.js`；该 JS 与本地 SHA-256 一致；`/demo/manifest.json` 200。
 
