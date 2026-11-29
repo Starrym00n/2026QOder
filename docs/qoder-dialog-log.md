@@ -355,6 +355,6 @@
 - 模式：Agent
 - 执行摘要：已读 `vue-best-practices`（含 reactivity/sfc/component-data-flow/composables 四个引用）、`frontend-design`、`web-design-guidelines` 三个 SKILL.md。第零步拆出 `DemoSamplePicker`/`ImageUploader`；第一步实现自写 PNG 解码、同类并集、Zhang-Suen 骨架、生成森林长度、最大连通分量主路径、距离变换宽度、PCA 方向与类别规则；第二步实现五类情景、示例预设、±1 px/角度误差区间与严格 JSON 导入导出；第三步新增 `QuantifyPanel` 及子组件、Worker 计算、拖线比例尺、ROI、结果表、预设对比、CSV 与无裂缝空状态。浏览器用本机 Chrome 无头 CDP（内置浏览器不可见）在 1440/390 px 实测；修复了 ROI 代理克隆、面积占比量纲、主路径 Infinity、移动端表格截断与 CSV 下载问题。
 - 改动文件：`frontend/src/components/DemoSamplePicker.vue`、`frontend/src/components/ImageUploader.vue`、`frontend/src/components/quantify/*`、`frontend/src/composables/useQuantifyGeometry.ts`、`frontend/src/lib/quantify/*`、`frontend/src/views/RecognitionView.vue`、`frontend/tests/quantify*.spec.ts`、`frontend/tests/Quantify*.spec.ts`、`README.md`、`docs/qoder-process.md`、`docs/qoder-dialog-log.md`
-- 运行命令与结果：`vue-tsc` 通过；`vitest` 25 文件 131 passed；常规与 `VITE_DEMO_MODE=true` 构建均通过；dist 无密钥/本机路径；后端 `pytest` 75 passed / 9 skipped、`ruff`/`mypy` 通过。浏览器比例尺 1.78 mm/px、相机 0.089、无人机 30 m 8.57、机械臂 0.160（±10° 0.152–0.173）、ROI 分母 120,000 px，导入非法值被拒、CSV 下载成功，未处理异常为 0。
+- 运行命令与结果：`vue-tsc` 通过；`vitest` 25 文件 132 passed；常规与 `VITE_DEMO_MODE=true` 构建均通过；dist 无密钥/本机路径；后端 `pytest` 75 passed / 9 skipped、`ruff`/`mypy` 通过。浏览器比例尺 1.78 mm/px、相机 0.089、无人机 30 m 8.57、机械臂 0.160（±10° 0.152–0.173）、ROI 分母 120,000 px，导入非法值被拒、CSV 下载成功，未处理异常为 0。
 - 提交：`18cf684`、`3484747`、`cead5a8`、`33747f2`、`6447ff3`，情景切换清理与文档日志见后续提交
 - 未完成/待确认：本轮未重新发布 Qoder Sites；演示站暂无裂缝样例，未新增样例；Worker 大图未做耗时基准；主路径只取最大连通分量；宽度为距离变换近似。

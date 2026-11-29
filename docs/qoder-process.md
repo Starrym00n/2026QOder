@@ -488,7 +488,7 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 
 - 新增 `QuantifyPanel.vue`、`ScenarioForm.vue`、`ImageMeasureCanvas.vue`、`QuantifyResults.vue`；`RecognitionView.vue` 只引入面板并传 `result`/`imageUrl`，没有量化逻辑。
 - 参照物比例尺支持在图上拖线（SVG 指针事件）并自动写入像素长度，也可手动输入像素长度；ROI 支持拖框或输入 x/y/宽/高。两者都有数字输入作为键盘替代。
-- 结果按类别并列像素量（面积、骨架总长、主路径、平均/最大宽、方向）与物理估算（mm、mm²、%），附误差区间、分母口径、规则原因；宽度 <2 px 时只报告长度与面积并写明阈值。
+- 结果按类别并列像素量（面积、骨架总长、主路径、平均/最大宽、方向）与物理估算（mm、mm²、%），附误差区间、分母口径、规则原因；未设比例尺时仍显示像素面积占比；宽度 <2 px 时只报告长度与面积并写明阈值。
 - 预设对比表列出各情景 mm/px 与 2 px 对应物理宽度，说明近拍/普查各自适合的量级；CSV 导出含情景、参数 JSON、角度误差、mm/px、类别、规则、指标、估算值、上下限、单位、面积分母与估算说明。
 - 像素几何在 `geometry.worker.ts` 中计算；无 Worker 的测试环境退回主线程。每次请求独立 Worker，过期请求按序号丢弃。
 - 未检出裂缝时显示“本图未检出裂缝，长度与宽度估算不适用；面状类的面积估算照常显示”。
@@ -517,7 +517,7 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 ### 验证结果
 
 - `npm run typecheck`：通过。
-- `npm test`：25 个文件、131 个测试通过（新增掩膜解码、几何、情景、结果视图与面板测试）。
+- `npm test`：25 个文件、132 个测试通过（新增掩膜解码、几何、情景、结果视图与面板测试）。
 - `npm run build`：通过；`VITE_DEMO_MODE=true npm run build`：通过；仅有既有 OverviewView 大 chunk 提示。
 - `dist` 扫描：未发现 `local-test-token`、本机路径、`2026Gadagada` 或 `127.0.0.1:8000`。
 - 后端未改，复跑 `pytest` 75 passed / 9 skipped；`ruff`、`mypy` 通过。
