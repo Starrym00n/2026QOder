@@ -7,6 +7,7 @@ import {
   buildCsv,
   downloadTextFile,
   estimateAreaPx,
+  areaRatio,
   estimateLengthPx,
   estimateRatio,
   scaleRange,
@@ -105,8 +106,23 @@ function buildEstimates(
   range: ScaleRange | null,
 ): { estimates: EstimateItem[]; widthNote: string | null } {
   const g = item.geometry
-  if (!range || g.areaPx === 0 || item.rule.metrics.length === 0) {
+  if (g.areaPx === 0 || item.rule.metrics.length === 0) {
     return { estimates: [], widthNote: null }
+  }
+  if (!range) {
+    const estimates: EstimateItem[] = []
+    if (item.rule.metrics.includes('areaRatio')) {
+      const ratio = areaRatio(g.areaPx, props.geometry.denominatorAreaPx)
+      if (ratio !== null) {
+        estimates.push({
+          label: '面积占比（像素）',
+          value: { nominal: ratio * 100, low: ratio * 100, high: ratio * 100 },
+          unit: '%',
+          digits: 2,
+        })
+      }
+    }
+    return { estimates, widthNote: null }
   }
   const estimates: EstimateItem[] = []
   let widthNote: string | null = null
@@ -352,7 +368,7 @@ function exportCsv(): void {
             </td>
             <td class="estimate-cell" data-label="物理估算">
               <p v-if="row.awaitingScale" class="awaiting">
-                等待比例尺：请沿参照物拖线或填写像素长度，并输入真实长度。
+                等待比例尺：长度/宽度/面积物理值需要比例尺；下方面积占比为像素口径。
               </p>
               <p v-else-if="row.estimates.length === 0 && !row.reason" class="awaiting">
                 该类别不输出物理估算。

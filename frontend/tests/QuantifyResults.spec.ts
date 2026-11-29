@@ -99,6 +99,37 @@ describe('量化结果视图', () => {
     wrapper.unmount()
   })
 
+  it('未设比例尺时仍给出像素面积占比', () => {
+    const geometry = result([
+      classEntry(5, 'repair', {
+        areaPx: 1000,
+        perimeterPx: 100,
+        bbox: { x: 0, y: 0, width: 40, height: 25 },
+        skeletonLengthPx: 50,
+        longestPathPx: 60,
+        meanWidthPx: 20,
+        maxWidthPx: 25,
+        orientationDeg: 10,
+        widthMeasurable: true,
+      }),
+    ])
+    const wrapper = mount(QuantifyResults, {
+      props: {
+        geometry,
+        state: SCALE_STATE,
+        range: null,
+        imageSize: { width: 100, height: 100 },
+        minWidthPx: 2,
+      },
+    })
+    const text = wrapper.text()
+
+    expect(text).toContain('面积占比（像素）')
+    expect(text).toContain('10.00 %')
+    expect(text).toContain('等待比例尺')
+    wrapper.unmount()
+  })
+
   it('宽度不足 2 px 时只给长度与面积，并写明阈值', () => {
     const geometry = result([
       classEntry(0, 'crack', {
