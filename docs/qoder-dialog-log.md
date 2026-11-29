@@ -243,3 +243,23 @@
 - 运行命令与结果：后端 `pytest` 75 passed / 9 skipped、`ruff`、`mypy` 通过；`ruff check scripts` 通过；前端 `vue-tsc` 通过、`vitest` 19 文件 98 passed、`VITE_DEMO_MODE=true npm run build` 通过（dist 5.6 MB、43 文件、无 source map）；本地/公网 Chrome CDP 1440 与 390 均无横向溢出，样例切换、载入、掩膜开关与 hash 刷新正常；`dist` 安全扫描无本机绝对路径、无 AK/SK/私钥/Bearer 长串、无权重文件，`XUNZHENG_*` 仅为 UI 文案。
 - 提交：`a41650a`、`61850f4`
 - 未完成/待确认：浏览器端 `onnxruntime-web` 实时推理未做（需新增依赖并移植预处理/后处理）；11.7 MB 单文件上限未单独构造测试（静态站不使用模型文件）；演示样例为已确认墙面试块照片，模型输出以大面积 `repair` 为主，页面已注明框面积不代表病害面积、结果需人工复核。
+
+### 2026-11-27 23:45 尝试推送远程仓库
+
+- 用户原文：提交到远程仓库
+- 模式：Agent
+- 执行摘要：检查分支与远程状态，确认 `main` 领先 `origin/main` 4 个提交；`git fetch` 与 `git push` 均因 GitHub 连接被网络层阻断失败（`Empty reply from server`，代理访问同样失败）。未修改 Git 配置，未将两个未跟踪的 `docs/*.docx` 加入提交。
+- 改动文件：无
+- 运行命令与结果：`git fetch origin` 失败；`git push origin main` 失败；临时使用环境代理与 HTTP/1.1 重试均失败。
+- 提交：未提交
+- 未完成/待确认：待网络可访问 GitHub 后执行 `git push origin main`。
+
+### 2026-11-27 23:48 核对提示词日志是否已提交
+
+- 用户原文：本次提交是否提交了提示词日志？
+- 模式：Agent
+- 执行摘要：核对 `docs/qoder-dialog-log.md` 历史。三个审查问题的提示词日志在 `1f5b248`，已包含在 `origin/main`；待推送批次中 `4e7daca` 追加了 Sites 部署轮日志；最后一个提交 `9ec80eb` 本身不含日志。推送轮与本次核对的日志此前未追加，现补入本文件并单独提交。
+- 改动文件：`docs/qoder-dialog-log.md`
+- 运行命令与结果：`git log -- docs/qoder-dialog-log.md`、`git show --stat`、`git merge-base --is-ancestor` 均确认上述状态。
+- 提交：本次日志提交见 `git log -1`
+- 未完成/待确认：新增日志提交仍需随 `main` 一起推送；远程推送仍受网络阻断。
