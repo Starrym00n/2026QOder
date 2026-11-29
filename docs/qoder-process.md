@@ -349,3 +349,23 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 - 每张图最小掩膜 IoU：10 实例图 **1.000000**、8 实例图 **1.000000**、31 实例图 **1.000000**、7 实例图 **1.000000**、8 实例图 **1.000000**。
 - score 最大差 0.000005，bbox 最大差 0.005 px，掩膜面积最大相对差 0.00%。
 - 全量后端：75 passed，9 skipped；`ruff`、`mypy` 通过。未放宽阈值，未修改参照数据。
+
+## 2026-11-29：识别页指标区拆分并展示冻结后 test（第三步）
+
+### 改动
+
+- 新增 `frontend/src/components/MetricsPanel.vue`：指标只读 `assets/gadaseg/metrics.json`。
+  - valid 改为“最佳单模型 s43”与“3 seed 均值”两列并列，并注明 ONNX 评价、同权重 PyTorch FP32 口径与“不跨模型/seed 挑单项”。
+  - 新增“冻结后一次性 test”：Mask AP50、M2、弱类 M1，以及相对原配置的 M2 +2.10、弱类 M1 +9.39。
+  - `test_once.required_caveats` 四条说明逐条完整展示，不使用折叠控件。
+  - 延迟显示 7.04 ms 与 RTX 4090 分段和口径；规模、opset、SHA、许可均从文件读取。
+- `frontend/src/views/RecognitionView.vue`：移除内嵌指标计算、模板与样式，改用 `<MetricsPanel>`；行数 856 → 740。
+- `frontend/tests/MetricsPanel.spec.ts`：4 个用例覆盖 valid 并列、test 指标与 delta、四条 caveat 完整可读、延迟/规模与 metrics.json 一致。
+- `README.md`：展示口径同步为 valid s43/3 seed、冻结后 test 与全部说明、7.04 ms 分段和。
+
+### 验证
+
+- `vue-tsc` 通过；`vitest` 17 个文件、88 个测试通过（新增 4 个）；`vite build` 通过，仅既有 OverviewView 大 chunk 提示。
+- 浏览器实测（822×772）：面板显示 valid s43 89.85 / 63.14 / 49.56，3 seed 均值 88.86（88.80 / 89.85 / 87.94），test 87.95 / 60.77 / 39.19，delta +2.10 / +9.39，四条展示说明全部可见，延迟 7.04 ms 与 RTX 4090 分段和说明；控制台无报错。
+- 截图 `var/manual-check/step3-metrics-panel.png`（不入库）。
+- 后端未改，提交前复跑：75 passed，9 skipped；`ruff`、`mypy` 通过；参照测试 10 passed（64/64，min_mask_iou=1.000000）。

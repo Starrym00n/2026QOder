@@ -4,11 +4,11 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { recognizeImage } from '@/api/endpoints'
 import { toMessage } from '@/api/errors'
 import type { InferenceInstance, InferenceResponse } from '@/api/types'
+import MetricsPanel from '@/components/MetricsPanel.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import RecognitionOverlay from '@/components/RecognitionOverlay.vue'
 import { classColor } from '@/lib/inferenceOverlay'
 import { useSessionStore } from '@/stores/session'
-import metrics from '../../../assets/gadaseg/metrics.json'
 
 /**
  * 单图病害识别：上传 → 同步推理 → 掩膜与框叠加 → 实例表。
@@ -60,18 +60,6 @@ const classSummary = computed(() => {
   }
   return [...summary.values()].sort((left, right) => left.id - right.id)
 })
-const accuracyMean = metrics.accuracy_onnx_3seed.mask_AP50_mean.toFixed(2)
-const seedScores = metrics.accuracy_onnx_3seed.mask_AP50_each
-  .map((value) => value.toFixed(2))
-  .join(' / ')
-const validCount = Number(metrics.scope.match(/valid (\d+) 张/)?.[1] ?? 0)
-const scopeText = `T10 valid ${validCount} 张，实验室口径，非现场验收`
-const latencyValue = metrics.latency.P50_ms.segment_sum.toFixed(2)
-const latencyDevice = metrics.latency.device
-const paramsMillions = (metrics.model.params / 1_000_000).toFixed(2)
-const gflops = metrics.model.gflops.toFixed(1)
-const modelShaPrefix = metrics.model.sha256.slice(0, 12)
-
 /** 按 MIME 或扩展名判定上传类型；服务端仍会二次校验内容。 */
 function mediaTypeOf(candidate: File): string {
   if (candidate.type === 'image/jpg') return 'image/jpeg'
@@ -376,43 +364,7 @@ onBeforeUnmount(() => {
       </article>
 
       <!-- 模型口径与许可 -->
-      <article class="instrument-surface panel">
-        <div class="panel-head">
-          <h2>模型口径</h2>
-          <span class="mono panel-api">gadaseg-t10-r800</span>
-        </div>
-
-        <div class="panel-body metric-body">
-          <dl class="metrics">
-            <div class="metric">
-              <dt>Mask AP50</dt>
-              <dd>{{ accuracyMean }}%</dd>
-              <p>3 seed：{{ seedScores }}，均值 {{ accuracyMean }}；{{ scopeText }}。</p>
-            </div>
-            <div class="metric">
-              <dt>ONNX 延迟</dt>
-              <dd>{{ latencyValue }} ms/张</dd>
-              <p>{{ latencyValue }} ms 为 {{ latencyDevice }} 上的分段和（预处理+前向+后处理）。</p>
-            </div>
-            <div class="metric">
-              <dt>规模</dt>
-              <dd>{{ paramsMillions }}M 参数 · {{ gflops }} GFLOPs</dd>
-              <p>YOLO11n-seg 十类实例分割，opset 17。</p>
-            </div>
-          </dl>
-
-          <p class="provenance">{{ scopeText }}；不展示 test 集结果。</p>
-          <p class="model-sha mono">
-            权重 SHA-256 前缀 {{ modelShaPrefix }}
-            <template v-if="result">· 本次加载 {{ result.model_sha256_prefix }}</template>
-          </p>
-
-          <p class="license-note">
-            模型由 Ultralytics YOLO11 训练并导出（AGPL-3.0），仅用于本次比赛演示；
-            后端推理服务与页面展示均需遵守该许可。
-          </p>
-        </div>
-      </article>
+      <MetricsPanel :loaded-sha="result?.model_sha256_prefix ?? null" />
     </div>
   </section>
 </template>
@@ -758,75 +710,6 @@ onBeforeUnmount(() => {
   color: var(--ink-secondary);
   font-size: 12px;
   text-align: center;
-}
-
-.metric-body {
-  gap: 14px;
-}
-
-.metrics {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.metric {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.metric:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.metric dt {
-  font-size: 10.5px;
-  color: var(--ink-muted);
-}
-
-.metric dd {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-primary);
-  grid-column: 2;
-  grid-row: 1;
-  white-space: nowrap;
-}
-
-.metric p {
-  grid-column: 1 / -1;
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--ink-secondary);
-}
-
-.provenance {
-  padding: 7px 10px;
-  border-left: 2px solid var(--signal-jade);
-  background: var(--signal-jade-soft);
-  color: var(--ink-secondary);
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-
-.model-sha {
-  font-size: 10.5px;
-  color: var(--ink-muted);
-  overflow-wrap: anywhere;
-}
-
-.license-note {
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid var(--hairline);
-  font-size: 11px;
-  line-height: 1.55;
-  color: var(--ink-muted);
 }
 
 @media (max-width: 1100px) {

@@ -65,10 +65,11 @@ $env:PYTHONPATH = "$PWD\src"
 
 ### 展示口径
 
-- Mask AP50：88.86%（3 seed，范围 87.94–89.86；T10 valid 247 张）。
-- ONNX 延迟：6.76 ms/张（RTX 4090，batch1，P50，含前后处理）。
+- valid 最佳单模型 s43：Mask AP50 89.85%（ONNX）、M2 63.14%、弱类 M1 49.56%；3 seed 均值 88.86%（单 seed 88.80 / 89.85 / 87.94；T10 valid 247 张）。
+- 冻结后一次性 test：Mask AP50 87.95%、M2 60.77%、弱类 M1 39.19%；相对原配置 M2 +2.10、弱类 M1 +9.39。页面同时展示 `test_once.required_caveats` 的全部说明。
+- ONNX 延迟：7.04 ms/张（RTX 4090，batch1，P50，分段和 = 预处理+前向+后处理，不含读图）。
 - 规模：2.84M 参数、9.6 GFLOPs。
-- **实验室验证集口径，非现场验收；不展示 test 集结果。**
+- **实验室口径，非现场验收。**
 - 页面指标直接读取 `assets/gadaseg/metrics.json`；CPU 与浏览器延迟未实测，页面不展示。
 
 ## 许可
