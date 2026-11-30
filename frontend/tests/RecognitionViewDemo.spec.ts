@@ -110,7 +110,7 @@ describe('病害识别静态演示模式', () => {
 
     expect(loadDemoManifest).toHaveBeenCalled()
     expect(loadDemoResult).toHaveBeenCalledWith(MANIFEST.samples[0])
-    expect(wrapper.text()).toContain('演示使用预先计算的结果；在线识别需本地启动后端')
+    expect(wrapper.text()).toContain('样例图已确认可公开展示')
     expect(wrapper.get('[data-test="conf-input"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-test="demo-samples"]').findAll('button')).toHaveLength(2)
     expect(wrapper.findAll('.toggle-btn')[0].attributes('aria-pressed')).toBe('false')

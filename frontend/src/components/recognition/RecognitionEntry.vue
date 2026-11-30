@@ -123,7 +123,6 @@ const emit = defineEmits<{
 }
 
 .hint {
-  margin-top: auto;
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--ink-muted);

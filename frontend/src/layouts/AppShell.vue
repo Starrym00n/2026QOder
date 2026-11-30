@@ -306,11 +306,26 @@ function signOut(): void {
     <div class="main-col">
       <div v-if="demo" class="demo-banner" role="note">
         <span class="demo-banner-tag mono">STATIC DEMO</span>
-        <span>静态演示：识别结果由已冻结模型预先计算，指标与样例均来自真实产物；在线识别需本地启动后端。</span>
+        <span>结果为冻结模型预计算；在线识别需本地启动后端。</span>
       </div>
 
       <header class="topbar">
         <div class="topbar-left">
+          <div v-if="demo" class="demo-brand">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.2" />
+              <path
+                d="M8 1V4M8 12V15M1 8H4M12 8H15"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="square"
+              />
+              <circle cx="8" cy="8" r="1.5" fill="#D9481E" />
+            </svg>
+            <strong class="demo-brand-title">桥智巡</strong>
+            <span class="demo-brand-sub">病害光学巡检</span>
+          </div>
+
           <button
             class="mobile-menu-btn"
             type="button"
@@ -335,7 +350,7 @@ function signOut(): void {
         </div>
 
         <div class="topbar-right">
-          <span v-if="demo" class="demo-chip mono">只读演示 · 无需令牌</span>
+          <span v-if="demo" class="demo-chip mono">预计算演示 · STATIC</span>
           <button
             v-else
             class="project-capsule"
@@ -437,11 +452,71 @@ function signOut(): void {
     var(--darkroom-stage);
 }
 
+/* 演示模式只有识别页：收起左侧工位轨，把宽度让给主内容 */
 .shell-darkroom .rail {
-  background: var(--bg-rail);
-  border-right-color: var(--darkroom-rule);
-  backdrop-filter: var(--darkroom-blur);
-  -webkit-backdrop-filter: var(--darkroom-blur);
+  display: none;
+}
+
+.shell-darkroom .mobile-menu-btn {
+  display: none;
+}
+
+.shell-darkroom .demo-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--darkroom-ink);
+  white-space: nowrap;
+}
+
+.shell-darkroom .demo-brand-title {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.shell-darkroom .demo-brand-sub {
+  padding-left: 8px;
+  border-left: 1px solid var(--darkroom-rule);
+  font-size: 11px;
+  color: var(--darkroom-ink-3);
+}
+
+.shell-darkroom .workspace {
+  max-width: 1440px;
+  padding: 18px 28px 28px;
+}
+
+.shell-darkroom .site-footer {
+  max-width: 1440px;
+  padding: 0 28px 22px;
+}
+
+.shell-darkroom .topbar {
+  padding: 0 28px;
+}
+
+/* 任何锚点滚动都让开吸附顶栏，避免标题或提示被压住 */
+.shell-darkroom .workspace :is(section, article, h2, h3) {
+  scroll-margin-top: calc(var(--topbar-height) + 18px);
+}
+
+@media (max-width: 860px) {
+  .shell-darkroom .workspace {
+    padding: 14px 16px 24px;
+  }
+
+  .shell-darkroom .site-footer {
+    padding: 0 16px 20px;
+  }
+
+  .shell-darkroom .topbar {
+    padding: 0 16px;
+  }
+
+  .shell-darkroom .demo-brand-sub {
+    display: none;
+  }
 }
 
 .shell-darkroom .rail-brand {

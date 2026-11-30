@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
         置信度不是结构安全概率，结果需人工复核；框面积不代表病害面积。
       </p>
       <p v-if="demo" class="demo-note" data-test="demo-note" role="note">
-        演示使用预先计算的结果；在线识别需本地启动后端。样例图已确认可公开展示。
+        样例图已确认可公开展示。
       </p>
     </div>
 
@@ -358,7 +358,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: minmax(300px, 0.6fr) minmax(0, 1.72fr);
   gap: 16px;
-  align-items: stretch;
+  align-items: start;
 }
 
 .lower-grid {
