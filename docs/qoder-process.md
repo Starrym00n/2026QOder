@@ -639,3 +639,14 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 - 截图（`var/manual-check/`，不入库）：`fix-samples-1440/768/390.png`、`fix-samples-sample2-1440.png`、`fix-samples-sample3-1440.png`、`fix-samples-masks-1440.png`、`fix-samples-drag-1440.png`。
 - 发布：actionId `65f14045-b8ee-4572-a9c7-c398be31555a`，入口 `assets/index-GX2bPjBS.js`。
 - 发布结果：`published=true`、`readiness=publication_completed`，入口 hash 与构建一致（`index-GX2bPjBS.js`），公网原链接不变；手机蜂窝流量复测待用户执行。
+
+## 2026-11-30：识别页再收紧（去顶栏编号与空白优化）
+
+- 顶栏：演示模式删除“04 /”工位编号与斜杠，只保留品牌、页面名与预计算状态；移除重复的演示横幅，状态只在顶栏出现。
+- 首屏：安全提示与许可说明并入左栏，与样例卡同一列；减少页面间距与标题底边距。
+- 叠加区：高度固定为 560 px（平板 420、手机 300），不再被图片比例拉成近千像素正方形；类别图例移到右侧栏，宽屏填满空位，窄屏转为画布上方横排。
+- 量化估算：桌面隐藏重复的情景长说明，情景/参数压成紧凑行；ROI 控件移到结果列，平衡左右高度。
+- 底部：实例清单横跨整行，模型口径改为三栏并排，去掉高瘦右栏造成的大片空白。
+- 验证：`vue-tsc` 通过；`vitest` 26 文件 137 通过；常规与 `VITE_DEMO_MODE=true` 构建通过；1440/768/390 无横向溢出；公网入口 `index-BlHElzN_.js`。
+- 截图（`var/manual-check/`，不入库）：`beautify-optimize-before-1440.png`、`beautify-optimize-after3-1440.png`、`beautify-optimize-v2-1440.png`、`beautify-optimize-v2-768.png`、`beautify-optimize-v2-390.png`、`beautify-optimize-public-390.png`。
+- 发布：actionId `01feacb9-24c4-46e6-b095-58ff5f8d4f19`，`published=true`、`readiness=publication_completed`。

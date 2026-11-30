@@ -523,3 +523,12 @@
 - 运行命令与结果：`vue-tsc` 通过；`vitest` 26 文件 137 passed；`VITE_DEMO_MODE=true npm run build` 通过；CDP 1440/768/390 无横向溢出；三张样例载入、掩膜/外接框、比例尺拖线（320.1 px + 100 mm → 0.313 mm/px）、CSV 点击均正常；控制台报错 0；dist 无本机路径/密钥；`get_publish_status` published=true。
 - 提交：代码随本轮 `feat(demo)` 提交；本条随文档提交
 - 未完成/待确认：未用手机蜂窝流量复测（需用户执行）；sample-03 的 `fall-block` 为模型实际输出，页面按原名展示，未作人工改名。
+
+### 2026-11-30 18:12 删除顶栏 04 并再次收紧页面空白
+- 用户原文：[@frontend-design](skill://frontend-design) 删除这个04，页面仍有大量空白排布不合理的地方，再次优化（附截图 `C:\Users\ASUS\.qoder-cn\tmp\D--2026QOder\images\df00dad6-836b-4671-ac7d-e525725a0fdd\cf864607-7522-4c94-abcf-d4be8db0e1c0.png`）
+- 模式：Agent
+- 执行摘要：删除演示顶栏“04 /”编号与斜杠；移除重复的演示横幅，状态只留顶栏。将安全提示与许可说明并入左栏、压缩标题与页面间距；叠加图高度固定为 560/420/300 px，并把类别图例移到右侧栏填满宽屏空位，窄屏改为画布上方横排。量化面板隐藏桌面重复说明、压缩情景行，ROI 移到结果列；底部实例清单横跨整行，模型口径改三栏，消除高瘦右栏空白。
+- 改动文件：`frontend/src/layouts/AppShell.vue`、`frontend/src/components/PageHeader.vue`、`frontend/src/views/RecognitionView.vue`、`frontend/src/components/recognition/RecognitionViewer.vue`、`frontend/src/components/MetricsPanel.vue`、`frontend/src/components/quantify/QuantifyPanel.vue`、`frontend/src/components/quantify/ScenarioForm.vue`、`docs/qoder-process.md`、`docs/qoder-dialog-log.md`
+- 运行命令与结果：`vue-tsc` 通过；`vitest` 26 文件 137 passed；常规与 `VITE_DEMO_MODE=true` 构建通过；1440/768/390 无横向溢出；控制台报错 0；dist 无本机路径/密钥；`get_publish_status` published=true。
+- 提交：`style(frontend)` 顶栏与叠加区、`style(frontend)` 量化与口径；本条随文档提交
+- 未完成/待确认：手机蜂窝流量复测需用户执行；未改动样例与识别结果。
