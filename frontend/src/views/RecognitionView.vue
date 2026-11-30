@@ -258,33 +258,35 @@ onBeforeUnmount(() => {
       "
     />
 
-    <div class="briefing" :class="{ 'has-demo': demo }">
-      <p class="safety-note" role="note">
-        置信度不是结构安全概率，结果需人工复核；框面积不代表病害面积。
-      </p>
-      <p v-if="demo" class="demo-note" data-test="demo-note" role="note">
-        样例图已确认可公开展示。
-      </p>
-    </div>
-
     <div class="recognition-grid">
-      <RecognitionEntry
-        :demo="demo"
-        :samples="demoManifest?.samples ?? []"
-        :selected-id="demoSample?.id ?? null"
-        :loading="!demoManifest && submitting"
-        :submitting="submitting"
-        :file="file"
-        :file-size="fileSize"
-        :file-error="fileError"
-        :error="requestError"
-        :submit-label="submitLabel"
-        :disabled="submitDisabled"
-        :conf="conf"
-        @select-sample="selectDemo"
-        @select-file="selectFile"
-        @submit="submit"
-      />
+      <div class="left-col">
+        <div class="briefing" :class="{ 'has-demo': demo }">
+          <p class="safety-note" role="note">
+            置信度不是结构安全概率，结果需人工复核；框面积不代表病害面积。
+          </p>
+          <p v-if="demo" class="demo-note" data-test="demo-note" role="note">
+            样例图已确认可公开展示。
+          </p>
+        </div>
+
+        <RecognitionEntry
+          :demo="demo"
+          :samples="demoManifest?.samples ?? []"
+          :selected-id="demoSample?.id ?? null"
+          :loading="!demoManifest && submitting"
+          :submitting="submitting"
+          :file="file"
+          :file-size="fileSize"
+          :file-error="fileError"
+          :error="requestError"
+          :submit-label="submitLabel"
+          :disabled="submitDisabled"
+          :conf="conf"
+          @select-sample="selectDemo"
+          @select-file="selectFile"
+          @submit="submit"
+        />
+      </div>
 
       <RecognitionViewer
         :demo="demo"
@@ -317,13 +319,20 @@ onBeforeUnmount(() => {
 .recognition-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+}
+
+.left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
 .briefing {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 
 .safety-note {
@@ -356,33 +365,20 @@ onBeforeUnmount(() => {
 
 .recognition-grid {
   display: grid;
-  grid-template-columns: minmax(300px, 0.6fr) minmax(0, 1.72fr);
-  gap: 16px;
+  grid-template-columns: minmax(320px, 0.68fr) minmax(0, 1.6fr);
+  gap: 14px;
   align-items: start;
 }
 
+/* 实例清单横跨整行，模型口径在其下用三栏铺开，消除右侧高瘦空白 */
 .lower-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.9fr);
-  gap: 16px;
-  align-items: start;
-}
-
-@media (min-width: 900px) {
-  .briefing.has-demo {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  }
+  grid-template-columns: 1fr;
+  gap: 14px;
 }
 
 @media (max-width: 1100px) {
-  .recognition-grid,
-  .lower-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 860px) {
-  .briefing.has-demo {
+  .recognition-grid {
     grid-template-columns: 1fr;
   }
 }

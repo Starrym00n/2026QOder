@@ -88,7 +88,33 @@ function isVisible(classId: number): boolean {
         />
       </label>
 
-      <div v-if="classSummary.length" class="legend" aria-label="类别筛选">
+    </div>
+
+    <div class="viewer-body">
+      <div class="viewer-stage">
+        <RecognitionOverlay
+          v-if="result && previewUrl"
+          :image-url="previewUrl"
+          :image-size="result.image"
+          :instances="instances"
+          :show-masks="showMasks"
+          :show-boxes="showBoxes"
+        />
+        <div v-else class="placeholder">
+          <span class="placeholder-mark" aria-hidden="true">◫</span>
+          <p>{{ notReadyText }}</p>
+          <p class="placeholder-sub">
+            {{
+              demo
+                ? '演示结果来自预计算 JSON；显示缩放不改变坐标。'
+                : '原图坐标由后端还原，显示缩放不改变检测结果。'
+            }}
+          </p>
+        </div>
+      </div>
+
+      <aside v-if="classSummary.length" class="viewer-rail" aria-label="类别筛选">
+        <h3>类别图例</h3>
         <button
           v-for="item in classSummary"
           :key="item.id"
@@ -100,32 +126,11 @@ function isVisible(classId: number): boolean {
           @click="emit('toggle-class', item.id)"
         >
           <span class="chip-dot" :style="{ background: item.color }" />
-          <span>{{ item.name }}</span>
+          <span class="chip-name">{{ item.name }}</span>
           <span class="mono chip-count">{{ item.count }}</span>
         </button>
-      </div>
-    </div>
-
-    <div class="viewer-body">
-      <RecognitionOverlay
-        v-if="result && previewUrl"
-        :image-url="previewUrl"
-        :image-size="result.image"
-        :instances="instances"
-        :show-masks="showMasks"
-        :show-boxes="showBoxes"
-      />
-      <div v-else class="placeholder">
-        <span class="placeholder-mark" aria-hidden="true">◫</span>
-        <p>{{ notReadyText }}</p>
-        <p class="placeholder-sub">
-          {{
-            demo
-              ? '演示结果来自预计算 JSON；显示缩放不改变坐标。'
-              : '原图坐标由后端还原，显示缩放不改变检测结果。'
-          }}
-        </p>
-      </div>
+        <p class="rail-note">点击可隐藏或恢复该类实例；框面积不等于病害面积。</p>
+      </aside>
     </div>
   </article>
 </template>
@@ -246,18 +251,11 @@ function isVisible(classId: number): boolean {
   cursor: not-allowed;
 }
 
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-left: auto;
-}
-
 .class-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 26px;
+  min-height: 28px;
   padding: 0 9px;
   border: 1px solid var(--hairline-strong);
   border-radius: 999px;
@@ -269,6 +267,11 @@ function isVisible(classId: number): boolean {
   transition:
     opacity var(--motion-fast) ease,
     border-color var(--motion-fast) ease;
+}
+
+.chip-name {
+  flex: 1;
+  text-align: left;
 }
 
 .class-chip:hover {
@@ -295,13 +298,52 @@ function isVisible(classId: number): boolean {
 
 .viewer-body {
   flex: 1;
-  min-height: 320px;
-  height: clamp(420px, 60vh, 680px);
-  display: flex;
+  height: 560px;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
 }
 
-.viewer-body > * {
+.viewer-stage {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.viewer-stage > * {
   flex: 1;
+  min-width: 0;
+}
+
+.viewer-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 12px;
+  border-left: 1px solid var(--hairline);
+  background: var(--bg-paper);
+  overflow-y: auto;
+}
+
+.viewer-rail h3 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.viewer-rail .class-chip {
+  width: 100%;
+}
+
+.rail-note {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
 }
 
 .placeholder {
@@ -330,7 +372,38 @@ function isVisible(classId: number): boolean {
 
 @media (max-width: 1100px) {
   .viewer-body {
-    height: clamp(320px, 50vh, 560px);
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .viewer-rail {
+    order: -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    border-left: none;
+    border-bottom: 1px solid var(--hairline);
+    overflow: visible;
+  }
+
+  .viewer-rail h3,
+  .rail-note {
+    width: 100%;
+  }
+
+  .viewer-rail .class-chip {
+    width: auto;
+  }
+
+  .rail-note {
+    margin-top: 0;
+    padding-top: 6px;
+    border-top: none;
+  }
+
+  .viewer-stage {
+    height: 420px;
   }
 }
 
@@ -339,18 +412,12 @@ function isVisible(classId: number): boolean {
     padding: 9px 12px;
   }
 
-  .legend {
-    margin-left: 0;
-    width: 100%;
-  }
-
   .conf-field {
     margin-left: auto;
   }
 
-  .viewer-body {
-    height: clamp(280px, 44vh, 420px);
-    min-height: 280px;
+  .viewer-stage {
+    height: 300px;
   }
 }
 </style>

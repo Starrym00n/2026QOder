@@ -304,11 +304,6 @@ function signOut(): void {
 
     <!-- 右侧透底工作台主列（透出底部鼠标跟随标尺点阵） -->
     <div class="main-col">
-      <div v-if="demo" class="demo-banner" role="note">
-        <span class="demo-banner-tag mono">STATIC DEMO</span>
-        <span>结果为冻结模型预计算；在线识别需本地启动后端。</span>
-      </div>
-
       <header class="topbar">
         <div class="topbar-left">
           <div v-if="demo" class="demo-brand">
@@ -343,8 +338,8 @@ function signOut(): void {
           </button>
 
           <div class="breadcrumb">
-            <span class="crumb-idx mono">{{ currentCode }}</span>
-            <span class="crumb-sep mono" aria-hidden="true">/</span>
+            <span v-if="!demo" class="crumb-idx mono">{{ currentCode }}</span>
+            <span v-if="!demo" class="crumb-sep mono" aria-hidden="true">/</span>
             <strong class="crumb-title">{{ currentTitle }}</strong>
           </div>
         </div>
@@ -484,7 +479,7 @@ function signOut(): void {
 
 .shell-darkroom .workspace {
   max-width: 1440px;
-  padding: 18px 28px 28px;
+  padding: 14px 28px 24px;
 }
 
 .shell-darkroom .site-footer {
