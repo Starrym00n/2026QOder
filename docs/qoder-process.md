@@ -535,3 +535,57 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 - 发布：复用既有 Site（projectId `01a225c1-7e4b-75ae-8820-d04140daf99d`，siteId `01a225c1-7e4e-7a9d-9c7c-06fc1464419f`），actionId `5f4d634a-09b2-4272-8532-5efdeecbe5ae`，`webDirectory=dist`、`spa=true`；`get_publish_status` 返回 `published=true`、`readiness=publication_completed`，公网地址不变。
 - 验证：发布前公网为旧构建（`index-DoMla0GV.js`，页面无“量化”字样）；发布后公网加载 `index-C1Wylk33.js`，页面含“量化估算”“比例尺”内容，桌面/手机宽度抽查正常。
 - 此前“本轮未重新发布 Qoder Sites”一项至此关闭。
+
+## 2026-11-30：演示站暗房美化（识别页与叠加视图）
+
+### 设计方向
+
+演示站统一为 /setup 登录页的深色暗房语言：炭黑摄影底、磨砂玻璃卡片、发丝白边、朱红信号点、衬线展示标题；面向巡检场景，叠加视图是唯一主角，结果一眼看懂，不新起风格。
+
+读取并遵循的技能：`.qoder/skills/frontend-design/SKILL.md`、`.qoder/skills/web-design-guidelines/SKILL.md`、`.qoder/skills/vue-best-practices/SKILL.md`。
+
+### 改动点
+
+- **设计令牌**：把登录页写死的底色、玻璃面板、发丝边、阴影、模糊与动效时长提炼为 `tokens.css` 的 `--darkroom-*` / `--motion-*`；`AppShell` 在演示模式加 `.shell-darkroom`，映射语义色阶。深色只作用于静态演示；在线模式保留原浅色仪器外观，避免影响本地联调与既有测试口径。
+- **演示外壳**：侧栏、顶栏、演示横幅、页脚、Toast 统一暗房表面；品牌标记改为描边，避免白底图标在深色下消失。
+- **首屏层级**：PageHeader 标题使用登录页同款衬线体；安全提示与演示说明并排；左侧输入卡、右侧放大后的叠加视图；样例在 600–1100 px 横排，减少首屏滚动。
+- **叠加视图工具条**：图例、掩膜/外接框开关、阈值输入合并为一条控制栏；类别筛选从实例表迁入图例，实例表保持只读。
+- **面板质感**：输入卡、叠加视图、量化估算、实例表、模型口径统一为磨砂玻璃卡片；手机宽度关闭 `backdrop-filter` 以控性能。
+- **可读性**：正文、次要、弱化文字与橙/翡翠强调色在深色底均 ≥ 4.5:1；“展示说明”四条提升到 12 px/1.6，完整展示。
+- **标签避让**：新增纯函数 `layoutBoxLabels`，标签依次尝试框上方、框内、框下方与逐格错开，收在容器内；画布先描边再统一贴标签，避免互相覆盖。
+- **入场动效**：复用 `useGsapScope`，输入卡、叠加视图、量化面板、底部两卡依次出现；减弱动态时不动画且内容保持可见；卸载时由作用域统一 revert。
+
+### 类别配色与对比度自查
+
+- 十类配色明度上调：`#ff6b45 / #f5a524 / #c084fc / #22d3ee / #34d399 / #facc15 / #fb7185 / #9aa7b8 / #60a5fa / #a3e635`，对深色面板最低对比 6.42:1；最近色对 exposed bar ↔ repair 的 RGB 距离 42.1，且有文字标签作第二编码。
+- 正文 `#f8fafc` / 面板 `#12161e`：17.31:1；次要 `#cbd5e1`：12.20:1；弱化 `#94a3b8`：7.07:1；橙色强调 `#ff6b45`：6.42:1；翡翠 `#34d399`：9.42:1；主按钮深字/亮底 18.47:1。全部达标（≥ 4.5:1）。
+
+### 截图（`var/manual-check/`，不入库）
+
+- 改前：`beautify-before-1440.png`、`beautify-before-768.png`、`beautify-before-390.png`、`beautify-before-bottom-1440.png`
+- 改后：`beautify-after-1440.png`、`beautify-after-768.png`、`beautify-after-390.png`、`beautify-after-bottom-1440.png`
+- 交互：`beautify-masks-1440.png`（掩膜开）、`beautify-sample2-1440.png`（切换样例）、`beautify-quantify-1440.png`、`beautify-drag-1440.png`（比例尺拖线 639.5 px + 100 mm → 0.156 mm/px）
+- 其他：`beautify-light-1440.png`（在线浅色模式）、`beautify-reduced-1440.png`（减弱动态）、`beautify-public-390.png` / `beautify-public-1440.png`（公网）
+- 自查输出：`contrast-audit.txt`
+
+### 验证结果
+
+- `npm run typecheck`：通过。
+- `npm test`：26 个文件、136 项通过（原 132 + 新增 4 项标签避让测试）。
+- `npm run build`、`VITE_DEMO_MODE=true npm run build`：均通过；仅有既有 OverviewView 大 chunk 提示。
+- 浏览器（无头 Chrome CDP）：1440/768/390 均无横向溢出；切换样例、掩膜/外接框开关、键盘 Space 切换、阈值锁定、量化面板拖线与估算更新、指标面板完整显示均正常；控制台报错 0。
+- 减弱动态：入口 `opacity=1`、`transform=none`，内容不会停留在隐藏状态。
+- `dist` 扫描：无本机路径、AK/SK、私钥或长 Bearer 串；`XUNZHENG_*` 仅为 UI 文案。
+
+### 发布
+
+- `VITE_DEMO_MODE=true` 构建入口 `assets/index-G3x390os.js`，44 个文件、5.6 MB。
+- 复用既有 Site（projectId `01a225c1-7e4b-75ae-8820-d04140daf99d`，siteId `01a225c1-7e4e-7a9d-9c7c-06fc1464419f`），actionId `136b3df5-2def-41a0-a292-bb51a801d634`；`get_publish_status` 返回 `published=true`、`readiness=publication_completed`，公网地址不变。
+- 公网验证：入口 hash 为 `index-G3x390os.js`；无头浏览器在 1440/390 宽度加载 `/#/recognition`，暗房界面与预计算结果正常，无横向溢出。
+- 未完成：无法从本机模拟手机流量，手机蜂窝网络复测需用户执行；样例许可与指标口径未改。
+
+### 提交
+
+- `96019c1` style(frontend): 统一暗房设计令牌
+- `f118cd6` fix(frontend): 外接框标签避让
+- `ff55396` style(frontend): 识别页暗房布局与入场动效

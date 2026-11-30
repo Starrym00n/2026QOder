@@ -394,3 +394,69 @@
 - 运行命令与结果：`npm run typecheck` 通过；`npm test` 25 文件 132 passed；`VITE_DEMO_MODE=true npm run build` 通过；`get_publish_status` published=true；浏览器验证公网含“量化估算/比例尺”。后端未动。
 - 提交：未提交
 - 未完成/待确认：文档改动未提交；手机流量复查公网链接待用户执行。
+
+### 2026-11-30 07:49 提交文档并推送远端
+- 用户原文：提交并推送到远端
+- 模式：Agent
+- 执行摘要：提交 `docs/qoder-dialog-log.md`（近几轮日志）与 `docs/qoder-process.md`（Sites 重新发布记录），提交 `05ece68`，推送到 `origin/main`（`351d427..05ece68`），分支同步。未跟踪的 docx 初稿未提交。
+- 改动文件：`docs/qoder-dialog-log.md`、`docs/qoder-process.md`
+- 运行命令与结果：`git add`、`git commit`、`git push origin main` 成功；`git status -sb` 显示与 `origin/main` 同步。无测试。
+- 提交：`05ece68`
+- 未完成/待确认：本条日志未随提交带上，按规则下次提交一并带上。
+
+### 2026-11-30 17:18 演示站暗房美化（识别页、叠加视图与面板）
+- 用户原文：
+> 【任务】参照「连接后端」登录页（frontend/src/views/SetupView.vue）的科技风，美化 Qoder Sites 静态演示站上展示的界面：演示外壳（AppShell 的演示横幅、导航、页脚）、病害识别页、叠加视图、实例表、量化估算面板、指标面板。只改视觉和动效，不改功能、数据和口径。
+> 截止时间是今天 18:00（北京时间），请把本轮控制在约 2 小时内，按下面的优先级做，做不完的列进未完成项。
+> 先读 AGENTS.md 和 .qoder/rules/contest.md，遵守全部约束；使用 .qoder/skills 下的 frontend-design、web-design-guidelines、vue-best-practices，并在对话日志里写明读了哪几个 SKILL.md。
+>
+> 【第 0 步：提取登录页的设计语言（只读，不改代码，15 分钟内）】
+> 1. 阅读 SetupView.vue、styles/tokens.css、ParticleBackground.vue，总结登录页实际使用的：底色（--bg-darkroom、--bg-darkroom-card 等）、文字色、强调色、字体、卡片质感、背景图和暗角处理、GSAP 入场方式、减少动效时的处理。
+> 2. 写一段不超过 150 字的设计方向（遵循 frontend-design）：演示站统一为登录页的深色暗房风格；面向巡检场景，重点仍是结果一眼看懂；不新起一套风格。
+> 3. 列出准备改动的点（不超过 8 条），然后直接开始，不用等我确认。
+>
+> 【第 1 步：统一设计令牌（先做）】
+> - 把登录页用到、但写死在组件里的颜色、阴影、圆角、动效时长提炼到 tokens.css（新增变量统一加在那里），识别页相关组件只引用变量。
+> - 演示模式整体切换为深色暗房底色；浅色在线模式可以保持现状，或复用同一套深色变量，二选一并说明理由。两种模式都要能正常使用。
+> - 对比度必须达标：正文对深色底至少 4.5:1，图例和类别配色在深色底上清晰可辨。可以调整 CLASS_COLORS 的明度，但十类的颜色要能互相区分。
+>
+> 【第 2 步：识别页与叠加视图（优先级最高）】
+> - 首屏：标题、一句话说明、"置信度不是结构安全概率，结果需人工复核"的提示，加上样例选择，排成一个清楚的首屏层级，风格参照登录页的卡片。
+> - 叠加视图作为页面的主角，尺寸尽量大；图例、掩膜和外接框开关、阈值控件整合成一条工具栏，风格与登录页的控件一致。
+> - 实例表、量化估算面板、指标面板统一使用深色卡片质感，层级分明；"展示说明"四条在深色底上必须完整可见，字号不能小于正文。
+> - 修复之前发现的问题：多个框都贴近左上角时标签互相重叠，要让标签错开或改放在框内，并补一个纯函数单元测试。
+>
+> 【第 3 步：动效（可选，时间不够就跳过）】
+> - 只用已有依赖 gsap，复用登录页的入场节奏：标题、说明、叠加视图依次出现。
+> - 必须遵守 prefers-reduced-motion；组件卸载时清理动画；脚本失败时内容不能处于隐藏状态。
+> - 演示站可以复用 ParticleBackground，但强度要低于登录页，不能干扰阅读叠加图；如果它影响手机端性能就不用。
+>
+> 【约束】
+> - 不新增 npm 依赖，不改 package-lock.json；不改后端、接口契约、metrics.json、tests/reference/、models/、frontend/public/demo/ 下的样例数据。
+> - 页面上的数字和说明只能来自识别结果、metrics.json 和用户参数；量化部分仍然标注"估算"。
+> - 不新增装饰性元素（渐变色块、发光图标、伪造的仪表盘）；登录页已有的背景图、暗角和面板质感可以沿用。
+> - RecognitionView.vue 不能变长；新的展示块拆成组件。
+> - 适配手机宽度（390 px），以及 768 px 与 1440 px。
+>
+> 【验证】
+> 1. 前端按 AGENTS.md 第 5 节运行 typecheck、test、build，以及 VITE_DEMO_MODE=true 的构建；原有 132 项测试全部通过，新增的标签避让测试也要通过。
+> 2. 在浏览器里用演示模式检查 1440、768、390 三种宽度：切换样例、开关掩膜和外接框、调整阈值、在量化面板拖比例尺、指标面板完整显示、控制台没有报错。截图存到 var/manual-check/beautify-*.png（不入库），改前改后各一组。
+> 3. 按 web-design-guidelines 自查：深色底对比度、焦点可见性、键盘操作、图片 alt、按钮的可访问名称，列出发现的问题和处理结果。
+> 4. 重新发布 Qoder Sites：发布后用手机流量打开公网链接检查；扫描 dist，确认没有令牌、本机路径和密钥；在 docs/qoder-process.md 记录 actionId。
+>
+> 【提交与记录】
+> 分 2 到 4 次提交（Conventional Commits），例如：
+> - style(frontend)：统一暗房设计令牌
+> - style(frontend)：识别页与叠加视图科技风
+> - fix(frontend)：标签避让
+> - feat(frontend)：入场动效
+> 在 docs/qoder-process.md 记录设计方向、改动点、改前改后截图文件名、对比度自查结果和发布记录；对话日志照常追加。
+>
+> 【交付】
+> 设计方向说明、改动文件、提交哈希、测试输出（通过/跳过/失败数）、截图文件名、自查结论、公网链接是否已更新，以及未完成项。
+- 模式：Agent
+- 执行摘要：先读 AGENTS.md、比赛规则与三份 SKILL.md（frontend-design、web-design-guidelines、vue-best-practices）。从 SetupView、tokens.css、ParticleBackground 提炼暗房语言（#080a0e 底、rgba(11,13,18,.74) 玻璃、白色发丝边、衬线标题、expo.out 入场、减弱动态直接跳过）。设计方向：演示站统一深色暗房，叠加视图为唯一主角，不新起风格。新增 `--darkroom-*` 与 `--motion-*` 令牌；演示外壳加 `.shell-darkroom` 映射语义色阶，在线浅色模式保持现状（避免影响本地联调与既有测试口径）。识别页拆出 RecognitionEntry/RecognitionViewer/InstanceTable 三个组件，首屏重排，工具条合并图例、掩膜/外接框与阈值；实例表与量化、指标面板统一玻璃卡片；展示说明字号提到 12 px。新增纯函数 `layoutBoxLabels` 修复左上角标签重叠，并补 4 项测试；十类配色调高明度，深色底最低 6.42:1。入场动效复用 `useGsapScope`，减弱动态不动画、卸载自动 revert。复用既有 Site 发布，公网入口更新。
+- 改动文件：`frontend/src/styles/tokens.css`、`frontend/src/styles/base.css`、`frontend/src/layouts/AppShell.vue`、`frontend/src/components/PageHeader.vue`、`frontend/src/components/DemoSamplePicker.vue`、`frontend/src/components/ImageUploader.vue`、`frontend/src/components/MetricsPanel.vue`、`frontend/src/components/RecognitionOverlay.vue`、`frontend/src/components/quantify/QuantifyPanel.vue`、`frontend/src/components/quantify/ScenarioForm.vue`、`frontend/src/components/recognition/RecognitionEntry.vue`、`RecognitionViewer.vue`、`InstanceTable.vue`、`frontend/src/views/RecognitionView.vue`、`frontend/src/lib/inferenceOverlay.ts`、`frontend/tests/recognitionOverlay.spec.ts`、`frontend/tests/labelLayout.spec.ts`、`docs/qoder-process.md`、`docs/qoder-dialog-log.md`
+- 运行命令与结果：`npm run typecheck` 通过；`npm test` 26 文件 136 passed（原 132 + 新增 4）；`npm run build` 与 `VITE_DEMO_MODE=true npm run build` 通过（仅既有 OverviewView 大 chunk 提示）；无头 Chrome CDP 在 1440/768/390 截图与操作，无横向溢出、控制台报错 0；减弱动态下内容 opacity=1、transform=none；`dist` 扫描无本机路径/密钥；公网入口 `index-G3x390os.js`，`get_publish_status` published=true。
+- 提交：`96019c1`（暗房令牌）、`f118cd6`（标签避让与类别配色）、`ff55396`（识别页暗房布局与入场动效）；本条随文档提交
+- 未完成/待确认：本机无法模拟手机蜂窝流量，公网链接的手机流量复测需用户执行；ParticleBackground 在演示外壳下被不透明暗底覆盖，未额外启用，避免点阵干扰叠加图阅读。
