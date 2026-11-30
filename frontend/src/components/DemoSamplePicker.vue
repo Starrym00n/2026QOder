@@ -25,7 +25,7 @@ const emit = defineEmits<{ select: [sample: DemoSample] }>()
     >
       <img
         class="sample-thumb"
-        :src="demoAssetUrl(sample.image)"
+        :src="demoAssetUrl(sample.thumbnail ?? sample.image)"
         :alt="sample.title"
         width="76"
         height="56"

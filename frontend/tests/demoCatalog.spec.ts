@@ -26,6 +26,7 @@ const MANIFEST = {
       title: '样例 01',
       description: '全幅',
       image: 'sample-01.png',
+      thumbnail: 'thumbs/sample-01.webp',
       result: 'sample-01.json',
       width: 1280,
       height: 720,
@@ -70,6 +71,7 @@ describe('静态演示清单', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(MANIFEST)))
     const manifest = await loadDemoManifest()
     expect(manifest.samples).toHaveLength(1)
+    expect(manifest.samples[0]?.thumbnail).toBe('thumbs/sample-01.webp')
     expect(manifest.model.sha256_prefix).toBe('4f42dd591377')
     expect(demoAssetUrl('sample-01.png')).toBe('/demo/sample-01.png')
     expect(demoAssetUrl('manifest.json')).toBe('/demo/manifest.json')

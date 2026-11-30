@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-29T05:15:23+00:00",
+  "generated_at": "2026-11-30T09:37:21+00:00",
   "model": {
     "id": "gadaseg-t10-r800",
     "version": "2026-11-29 v3.9 冻结版",
@@ -8,43 +8,57 @@
     "sha256_prefix": "4f42dd591377"
   },
   "source": {
-    "file": "frontend/public/optical/concrete-specimen.webp",
-    "sha256": "b1500fe2c0043a26fb86af0f96e30f040d93788c43619a38f41edf87244250bb",
-    "license": "用户于 2026-11-29 确认可公开展示"
+    "file": "var/demo-input（用户提供，不入库）",
+    "sha256": "fb3b906e342c52d66ff509b64180a4e5919bc622f9769aaa34121121d25959af",
+    "license": "用户于 2026-11-30 确认可公开展示",
+    "license_confirmed_at": "2026-11-30",
+    "count": 3
   },
   "conf": 0.25,
   "device": "cpu",
-  "note": "预先计算的结果；在线识别需在本地启动 FastAPI 后端。",
+  "note": "预先计算的结果；在线识别需在本地启动 FastAPI 后端。样例图由用户确认可公开展示。",
   "samples": [
     {
       "id": "sample-01",
-      "title": "样例 01 · 全幅墙面",
-      "description": "全幅下的混凝土墙面，保留整体上下文。",
-      "image": "sample-01.png",
+      "title": "样例 01 · 裂缝特写",
+      "description": "检出 crack 2 个（最高 0.632）。",
+      "image": "sample-01.jpg",
+      "thumbnail": "thumbs/sample-01.webp",
       "result": "sample-01.json",
-      "width": 1280,
-      "height": 720,
-      "instance_count": 3
+      "width": 640,
+      "height": 640,
+      "instance_count": 2,
+      "source_file": "var/demo-input/-2023-04-11-110517_jpg.rf.fbf7ccd092d389b9dfe61da755bf710a.jpg",
+      "license": "用户于 2026-11-30 确认可公开展示",
+      "license_confirmed_at": "2026-11-30"
     },
     {
       "id": "sample-02",
-      "title": "样例 02 · 中央区段",
-      "description": "裁切中央区段，观察主裂缝附近的实例。",
-      "image": "sample-02.png",
+      "title": "样例 02 · 预埋件与裂缝",
+      "description": "检出 steel-joint 1 个（最高 0.954）；crack 2 个（最高 0.745）。",
+      "image": "sample-02.jpg",
+      "thumbnail": "thumbs/sample-02.webp",
       "result": "sample-02.json",
-      "width": 1100,
-      "height": 800,
-      "instance_count": 3
+      "width": 640,
+      "height": 640,
+      "instance_count": 3,
+      "source_file": "var/demo-input/-2023-04-11-111648_jpg.rf.5646737b9ef21a9a33b2622727083f28.jpg",
+      "license": "用户于 2026-11-30 确认可公开展示",
+      "license_confirmed_at": "2026-11-30"
     },
     {
       "id": "sample-03",
-      "title": "样例 03 · 近景放大",
-      "description": "近景裁切，观察细部实例与低置信度检出。",
-      "image": "sample-03.png",
+      "title": "样例 03 · 接缝与破损区",
+      "description": "检出 seam 1 个（最高 0.945）；fall-block 1 个（最高 0.907）。",
+      "image": "sample-03.jpg",
+      "thumbnail": "thumbs/sample-03.webp",
       "result": "sample-03.json",
-      "width": 900,
-      "height": 700,
-      "instance_count": 3
+      "width": 640,
+      "height": 640,
+      "instance_count": 2,
+      "source_file": "var/demo-input/-2023-04-11-113138_jpg.rf.7a9cf59e0238302b955ef25e40bcd8ac.jpg",
+      "license": "用户于 2026-11-30 确认可公开展示",
+      "license_confirmed_at": "2026-11-30"
     }
   ]
 }

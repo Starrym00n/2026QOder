@@ -15,6 +15,8 @@ export interface DemoSample {
   readonly title: string
   readonly description: string
   readonly image: string
+  /** 仅样例卡片使用的 WebP 缩略图；缺失时回退到原图。 */
+  readonly thumbnail?: string
   readonly result: string
   readonly width: number
   readonly height: number
@@ -78,7 +80,8 @@ function readSample(value: unknown): DemoSample {
   ) {
     throw new ApiError('DEMO_MANIFEST_INVALID', '演示样例尺寸缺失')
   }
-  return {
+  const thumbnail = value.thumbnail
+  const sample: DemoSample = {
     id: readString(value, 'id'),
     title: readString(value, 'title'),
     description: readString(value, 'description'),
@@ -88,6 +91,10 @@ function readSample(value: unknown): DemoSample {
     height,
     instance_count: count,
   }
+  if (typeof thumbnail === 'string' && thumbnail.length > 0) {
+    return { ...sample, thumbnail }
+  }
+  return sample
 }
 
 /** 读取并校验演示清单；失败抛出稳定错误码。 */
