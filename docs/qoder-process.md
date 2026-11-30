@@ -621,3 +621,21 @@ $env:GADASEG_REF_IMAGES = "D:\Dataset\ICT\10类\concret(dst3975)\images\valid"
 
 - `VITE_DEMO_MODE=true` 构建入口 `assets/index-CZdMqfn6.js`；actionId `4066b597-eb76-4c7d-be52-32a92ae6c0a2`。
 - 发布结果：`published=true`、`readiness=publication_completed`，公网入口 `index-CZdMqfn6.js`，原链接不变；手机流量复测仍待用户执行。
+
+### 补充：demo-input 接入后重新生成样例（2026-11-30）
+
+`var/demo-input/` 随后由用户放入 3 张已确认可公开展示的 640×640 照片。用 `scripts/generate_demo_samples.py`（已改为目录模式）经进程内 FastAPI/ONNX 真实推理，conf 0.25、device cpu，逐图原样保存响应并生成 WebP 缩略图；未裁切、未手改掩膜、未筛选或调阈值。
+
+| 样例 | 来源（var/demo-input） | 实例统计（最高置信度） | 说明 |
+| --- | --- | --- | --- |
+| sample-01 裂缝特写 | `-2023-04-11-110517_jpg.rf.fbf7ccd092d389b9dfe61da755bf710a.jpg` | crack 2（0.632） | 检出 crack 2 个（最高 0.632）。 |
+| sample-02 预埋件与裂缝 | `-2023-04-11-111648_jpg.rf.5646737b9ef21a9a33b2622727083f28.jpg` | steel-joint 1（0.954）；crack 2（0.745） | 检出 steel-joint 1 个（最高 0.954）；crack 2 个（最高 0.745）。 |
+| sample-03 接缝与破损区 | `-2023-04-11-113138_jpg.rf.7a9cf59e0238302b955ef25e40bcd8ac.jpg` | seam 1（0.945）；fall-block 1（0.907） | 检出 seam 1 个（最高 0.945）；fall-block 1 个（最高 0.907）。 |
+
+- manifest：`generated_at=2026-11-30T09:37:21+00:00`，模型 `gadaseg-t10-r800` SHA-256 `4f42dd59…9722`，`conf=0.25`，`device=cpu`；每张图记录 `source_file`、`license`、`license_confirmed_at=2026-11-30` 与 `thumbnail`。
+- 缩略图：`frontend/public/demo/thumbs/sample-0{1,2,3}.webp`，长边 480 px，仅样例卡片使用；叠加与量化仍读原图。
+- 前端：`DemoSample` 增加可选 `thumbnail`，样例卡优先使用缩略图；缺失时回退原图。
+- 验证：`vue-tsc` 通过；`vitest` 26 文件 137 通过；`VITE_DEMO_MODE=true npm run build` 通过；1440/768/390 无横向溢出；三张样例均可载入，掩膜与外接框与图对齐；比例尺拖线 320.1 px + 100 mm → 0.313 mm/px；CSV 按钮点击正常；控制台报错 0。
+- 截图（`var/manual-check/`，不入库）：`fix-samples-1440/768/390.png`、`fix-samples-sample2-1440.png`、`fix-samples-sample3-1440.png`、`fix-samples-masks-1440.png`、`fix-samples-drag-1440.png`。
+- 发布：actionId `65f14045-b8ee-4572-a9c7-c398be31555a`，入口 `assets/index-GX2bPjBS.js`。
+- 发布结果：`published=true`、`readiness=publication_completed`，入口 hash 与构建一致（`index-GX2bPjBS.js`），公网原链接不变；手机蜂窝流量复测待用户执行。

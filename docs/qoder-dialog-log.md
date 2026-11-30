@@ -514,3 +514,12 @@
 - 运行命令与结果：`vue-tsc` 通过；`vitest` 26 文件 137 passed（新增结果卡片布局测试）；常规与 `VITE_DEMO_MODE=true` 构建通过；CDP 1440/768/390 无横向溢出，拖线 641.8 px + 100 mm → 0.156 mm/px，控制台报错 0；dist 扫描无本机路径/密钥；`get_publish_status` published=true。
 - 提交：`39eac85`（量化布局与结果卡片）、`ad0f671`（演示导航与吸附遮挡）；本条随文档提交
 - 未完成/待确认：重新生成样例全部阻塞（缺 `var/demo-input/`）；未逐张复测 sample-02/03 的开关与 CSV 导出（上一轮已验，逻辑未改）；手机蜂窝流量复测需用户执行。
+
+### 2026-11-30 17:44 接入 demo-input 并重新生成演示样例
+- 用户原文：demo-input已存在，请接入
+- 模式：Agent
+- 执行摘要：确认 `var/demo-input/` 有 3 张 640×640 用户照片后，按真实推理生成样例：先将 `scripts/generate_demo_samples.py` 改为目录模式（原样复制照片、不裁切、不筛图），用进程内 FastAPI/ONNX 以 conf 0.25、cpu 推理，逐图原样保存 JSON，并生成 480 px WebP 缩略图。manifest 增加每图 `source_file`、许可确认日期、`thumbnail` 以及模型 SHA 和生成时间。前端 `DemoSample` 增加可选 `thumbnail`，样例卡优先使用缩略图，叠加/量化仍用原图。三张图真实结果为：crack 2（0.632）、steel-joint 1（0.954）+ crack 2（0.745）、seam 1（0.945）+ fall-block 1（0.907），说明按实际结果生成。已重新构建并发布，公网入口 `index-GX2bPjBS.js`。
+- 改动文件：`scripts/generate_demo_samples.py`、`frontend/public/demo/*`、`frontend/src/demo/catalog.ts`、`frontend/src/components/DemoSamplePicker.vue`、`frontend/tests/demoCatalog.spec.ts`、`docs/qoder-process.md`、`docs/qoder-dialog-log.md`
+- 运行命令与结果：`vue-tsc` 通过；`vitest` 26 文件 137 passed；`VITE_DEMO_MODE=true npm run build` 通过；CDP 1440/768/390 无横向溢出；三张样例载入、掩膜/外接框、比例尺拖线（320.1 px + 100 mm → 0.313 mm/px）、CSV 点击均正常；控制台报错 0；dist 无本机路径/密钥；`get_publish_status` published=true。
+- 提交：代码随本轮 `feat(demo)` 提交；本条随文档提交
+- 未完成/待确认：未用手机蜂窝流量复测（需用户执行）；sample-03 的 `fall-block` 为模型实际输出，页面按原名展示，未作人工改名。
