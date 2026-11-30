@@ -370,6 +370,33 @@ const fixed = (value: number): string => value.toFixed(2)
   color: var(--ink-muted);
 }
 
+/* 宽屏把三组口径并排成卡片，避免高瘦单列在实例表旁留下大片空白 */
+@media (min-width: 1100px) {
+  .panel-body {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  .metric-block {
+    padding: 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 6px;
+    background: var(--bg-paper);
+    height: 100%;
+  }
+
+  .metric-block:last-of-type {
+    padding-bottom: 12px;
+  }
+
+  .model-sha,
+  .license-note {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 600px) {
   .valid-grid {
     grid-template-columns: 1fr;

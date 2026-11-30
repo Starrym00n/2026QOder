@@ -364,17 +364,19 @@ function handleFile(event: Event): void {
     grid-column: 1 / 3;
   }
 
+  /* 桌面紧凑行不再重复长说明，尺度提示单独占一行 */
   .scenario-summary {
-    grid-column: 3 / 5;
+    display: none;
   }
 
   .scenario-hint {
-    grid-column: 1 / 4;
+    grid-column: 1 / -1;
   }
 
   .actions {
-    grid-column: 4;
+    grid-column: 3 / 5;
     justify-content: flex-end;
+    align-self: center;
   }
 
   .import-errors {

@@ -267,6 +267,23 @@ watch([roi, roiEnabled], requestGeometry)
             </p>
           </section>
 
+        </div>
+
+        <div class="output">
+          <div v-if="pending" class="pending" role="status">正在计算像素几何量…</div>
+          <div v-else-if="geometryError" class="error-strip" role="alert">
+            <span class="error-hazard" aria-hidden="true" />
+            <p class="error-text">{{ geometryError }}</p>
+          </div>
+          <QuantifyResults
+            v-else-if="geometry"
+            :geometry="geometry"
+            :state="state"
+            :range="range"
+            :image-size="result.image"
+            :min-width-px="MIN_MEASURABLE_WIDTH_PX"
+          />
+
           <section class="roi-block">
             <label class="check">
               <input v-model="roiEnabled" data-test="roi-toggle" type="checkbox" name="quantify-roi" />
@@ -307,22 +324,6 @@ watch([roi, roiEnabled], requestGeometry)
               </p>
             </template>
           </section>
-        </div>
-
-        <div class="output">
-          <div v-if="pending" class="pending" role="status">正在计算像素几何量…</div>
-          <div v-else-if="geometryError" class="error-strip" role="alert">
-            <span class="error-hazard" aria-hidden="true" />
-            <p class="error-text">{{ geometryError }}</p>
-          </div>
-          <QuantifyResults
-            v-else-if="geometry"
-            :geometry="geometry"
-            :state="state"
-            :range="range"
-            :image-size="result.image"
-            :min-width-px="MIN_MEASURABLE_WIDTH_PX"
-          />
         </div>
       </div>
     </div>
@@ -405,6 +406,10 @@ watch([roi, roiEnabled], requestGeometry)
 
 .output {
   grid-area: output;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
 .measure-block,
