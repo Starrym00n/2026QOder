@@ -251,6 +251,80 @@ tbody tr:hover td {
   cursor: not-allowed;
 }
 
+/* ============================================================================
+   暗房演示皮肤：静态站点工作台统一为 /setup 登录页的磨砂玻璃表面。
+   仅作用于 .shell-darkroom 作用域，在线模式的浅色仪器外观保持不变。
+   ============================================================================ */
+.shell-darkroom .instrument-surface,
+.shell-darkroom .draft-frame {
+  background: var(--darkroom-panel);
+  border-color: var(--darkroom-rule);
+  border-radius: 6px;
+  box-shadow:
+    var(--darkroom-highlight),
+    var(--darkroom-shadow-soft);
+  backdrop-filter: var(--darkroom-blur);
+  -webkit-backdrop-filter: var(--darkroom-blur);
+}
+
+.shell-darkroom .btn-primary {
+  background: var(--darkroom-ink);
+  border-color: var(--darkroom-ink);
+  color: #0b0e13;
+  box-shadow:
+    var(--darkroom-highlight),
+    0 10px 24px rgba(0, 0, 0, 0.32);
+}
+
+.shell-darkroom .btn-primary:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0b0e13;
+}
+
+.shell-darkroom .btn-primary:disabled {
+  background: var(--darkroom-fill);
+  border-color: var(--darkroom-rule);
+  color: var(--darkroom-ink-3);
+  box-shadow: none;
+}
+
+.shell-darkroom .btn-secondary {
+  background: var(--darkroom-fill);
+  border-color: var(--darkroom-rule);
+  color: var(--darkroom-ink);
+  box-shadow: none;
+}
+
+.shell-darkroom .btn-secondary:hover:not(:disabled) {
+  background: var(--darkroom-fill-strong);
+  border-color: var(--darkroom-rule-strong);
+  color: var(--darkroom-ink);
+}
+
+.shell-darkroom th {
+  background: rgba(8, 10, 14, 0.5);
+  color: var(--darkroom-ink-3);
+}
+
+.shell-darkroom tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.shell-darkroom ::selection {
+  background: rgba(255, 107, 69, 0.32);
+  color: var(--darkroom-ink);
+}
+
+@media (max-width: 600px) {
+  .shell-darkroom .instrument-surface,
+  .shell-darkroom .draft-frame {
+    background: rgba(13, 17, 23, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
 .led-dot {
   width: 7px;
   height: 7px;

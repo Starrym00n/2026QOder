@@ -476,7 +476,7 @@ watch([roi, roiEnabled], requestGeometry)
 
 .field-input:focus {
   border-color: var(--ink-primary);
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 
 .field-input:focus-visible {

@@ -176,7 +176,7 @@ function signOut(): void {
 </script>
 
 <template>
-  <div ref="shellRef" class="shell">
+  <div ref="shellRef" class="shell" :class="{ 'shell-darkroom': demo }">
     <!-- 移动端抽屉遮罩 -->
     <div
       v-if="mobileRailOpen"
@@ -405,6 +405,120 @@ function signOut(): void {
   width: 100%;
   position: relative;
   z-index: 1;
+}
+
+/* 静态演示：整套工作台切换为 /setup 登录页的暗房表面与可读文本色阶 */
+.shell-darkroom {
+  --bg-paper: #12161e;
+  --bg-rail: rgba(8, 10, 14, 0.92);
+  --bg-surface: #171c25;
+  --bg-recessed: #0d1117;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --ink-primary: var(--darkroom-ink);
+  --ink-secondary: var(--darkroom-ink-2);
+  --ink-muted: var(--darkroom-ink-3);
+  --ink-faint: rgba(148, 163, 184, 0.5);
+  --hairline: var(--darkroom-rule);
+  --hairline-strong: var(--darkroom-rule-strong);
+  --surface-highlight: var(--darkroom-highlight);
+  --recessed-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  --signal-orange: var(--darkroom-orange);
+  --signal-orange-soft: var(--darkroom-orange-soft);
+  --signal-orange-border: var(--darkroom-orange-border);
+  --signal-jade: var(--darkroom-jade);
+  --signal-jade-soft: var(--darkroom-jade-soft);
+  --signal-jade-border: var(--darkroom-jade-border);
+  --warn: #fbbf24;
+  --warn-tint: rgba(251, 191, 36, 0.12);
+  color-scheme: dark;
+  color: var(--ink-primary);
+  background:
+    radial-gradient(ellipse 88% 72% at 50% 26%, rgba(19, 25, 34, 0.9) 0%, rgba(8, 10, 14, 0) 100%),
+    var(--darkroom-stage);
+}
+
+.shell-darkroom .rail {
+  background: var(--bg-rail);
+  border-right-color: var(--darkroom-rule);
+  backdrop-filter: var(--darkroom-blur);
+  -webkit-backdrop-filter: var(--darkroom-blur);
+}
+
+.shell-darkroom .rail-brand {
+  border-bottom-color: var(--darkroom-rule);
+}
+
+.shell-darkroom .brand-mark {
+  background: var(--darkroom-fill);
+  border: 1px solid var(--darkroom-rule);
+  box-shadow: none;
+}
+
+.shell-darkroom .nav-item.is-active {
+  background: var(--darkroom-fill);
+  border-color: var(--darkroom-rule);
+  box-shadow: var(--darkroom-highlight);
+}
+
+.shell-darkroom .nav-item:hover {
+  background: var(--bg-hover);
+}
+
+.shell-darkroom .rail-dock {
+  background: rgba(8, 10, 14, 0.72);
+  border-top-color: var(--darkroom-rule);
+}
+
+.shell-darkroom .dock-btn {
+  background: var(--darkroom-fill);
+  box-shadow: none;
+}
+
+.shell-darkroom .dock-btn:hover {
+  background: var(--darkroom-fill-strong);
+  border-color: var(--darkroom-rule-strong);
+}
+
+.shell-darkroom .topbar {
+  background: rgba(8, 10, 14, 0.72);
+  border-bottom-color: var(--darkroom-rule);
+}
+
+.shell-darkroom .mobile-menu-btn {
+  background: var(--darkroom-fill);
+}
+
+.shell-darkroom .demo-banner {
+  background: rgba(11, 13, 18, 0.86);
+  border-bottom-color: var(--darkroom-rule);
+  color: var(--darkroom-ink-2);
+}
+
+.shell-darkroom .demo-banner-tag {
+  background: var(--darkroom-orange-soft);
+  border-color: var(--darkroom-orange-border);
+  color: var(--darkroom-orange);
+}
+
+.shell-darkroom .demo-chip {
+  background: var(--darkroom-orange-soft);
+  border-color: var(--darkroom-orange-border);
+  color: var(--darkroom-ink);
+}
+
+.shell-darkroom .site-footer {
+  color: var(--darkroom-ink-3);
+}
+
+.shell-darkroom .site-footer a {
+  color: var(--darkroom-ink-2);
+}
+
+.shell-darkroom .toast {
+  background: var(--darkroom-panel-strong);
+  border: 1px solid var(--darkroom-rule);
+  color: var(--darkroom-ink);
+  box-shadow: var(--darkroom-shadow-soft);
 }
 
 .mobile-backdrop {

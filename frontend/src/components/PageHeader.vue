@@ -93,4 +93,11 @@ useGsapScope(headerRef, ({ reducedMotion }) => {
   height: 1px;
   background: var(--hairline);
 }
+
+/* 暗房演示沿用 /setup 的衬线展示标题 */
+.shell-darkroom .page-head-title {
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 2.4vw, 30px);
+  letter-spacing: -0.02em;
+}
 </style>

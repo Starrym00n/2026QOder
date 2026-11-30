@@ -78,7 +78,7 @@ function handleDrop(event: DragEvent): void {
 .dropzone:hover,
 .dropzone.has-file {
   border-color: var(--ink-primary);
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 
 .dropzone.has-error {

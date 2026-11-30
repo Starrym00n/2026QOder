@@ -71,12 +71,12 @@ const emit = defineEmits<{ select: [sample: DemoSample] }>()
 
 .sample-card:hover {
   border-color: var(--ink-primary);
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 
 .sample-card.is-active {
   border-color: var(--ink-primary);
-  background: #ffffff;
+  background: var(--bg-surface);
   box-shadow: inset 0 0 0 1px var(--ink-primary);
 }
 
@@ -113,5 +113,31 @@ const emit = defineEmits<{ select: [sample: DemoSample] }>()
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--ink-muted);
+}
+
+@media (min-width: 600px) and (max-width: 1100px) {
+  .sample-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .sample-card {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'thumb'
+      'title'
+      'meta';
+    align-items: stretch;
+  }
+
+  .sample-thumb {
+    width: 100%;
+    height: 72px;
+  }
+
+  .sample-desc {
+    display: none;
+  }
 }
 </style>
