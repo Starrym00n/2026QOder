@@ -23,23 +23,23 @@ export interface Placement {
   readonly height: number
 }
 
-/** 十类病害的固定配色；刻意压低饱和度以贴合仪器界面。 */
+/** 十类病害的固定配色：拉高明度以适配深色影像底，十色互相可辨。 */
 export const CLASS_COLORS: Readonly<Record<number, string>> = {
-  0: '#d9481e',
-  1: '#b45309',
-  2: '#7c3aed',
-  3: '#0e7490',
-  4: '#1f7a5c',
-  5: '#a16207',
-  6: '#be123c',
-  7: '#4b5563',
-  8: '#1d4ed8',
-  9: '#0891b2',
+  0: '#ff6b45',
+  1: '#f5a524',
+  2: '#c084fc',
+  3: '#22d3ee',
+  4: '#34d399',
+  5: '#facc15',
+  6: '#fb7185',
+  7: '#9aa7b8',
+  8: '#60a5fa',
+  9: '#a3e635',
 }
 
-/** 未知类别回退到中性灰，避免静默使用错误颜色。 */
+/** 未知类别回退到中性浅灰，避免静默使用错误颜色。 */
 export function classColor(classId: number): string {
-  return CLASS_COLORS[classId] ?? '#8a8c92'
+  return CLASS_COLORS[classId] ?? '#9aa7b8'
 }
 
 /**
@@ -56,6 +56,88 @@ export function maskTint(classId: number, alpha: number, opacity = 1): string {
   const coverage = Number.isFinite(alpha) ? Math.min(255, Math.max(0, alpha)) / 255 : 0
   const strength = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 0
   return `rgba(${red}, ${green}, ${blue}, ${(coverage * strength).toFixed(3)})`
+}
+
+/** 一个待绘制标签的框与标签尺寸（均为容器像素）。 */
+export interface LabelBoxInput {
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
+  readonly labelWidth: number
+  readonly labelHeight: number
+}
+
+/** 标签在容器内的左上角坐标。 */
+export interface LabelPosition {
+  readonly x: number
+  readonly y: number
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+function rectsOverlap(
+  a: { left: number; top: number; width: number; height: number },
+  b: { left: number; top: number; width: number; height: number },
+  gap: number,
+): boolean {
+  return (
+    a.left < b.left + b.width + gap &&
+    a.left + a.width + gap > b.left &&
+    a.top < b.top + b.height + gap &&
+    a.top + a.height + gap > b.top
+  )
+}
+
+/**
+ * 依次为每个外接框选择不重叠的标签位置。
+ *
+ * 优先放在框上方，其次框内左上、框下方，再沿框内向下或框外向上错开；
+ * 坐标始终收在容器内，保证靠近边缘或彼此重叠的框也有可读标签。
+ */
+export function layoutBoxLabels(
+  boxes: readonly LabelBoxInput[],
+  viewport: { width: number; height: number },
+  gap = 2,
+): LabelPosition[] {
+  const placed: { left: number; top: number; width: number; height: number }[] = []
+
+  return boxes.map((box) => {
+    const width = Math.min(box.labelWidth, Math.max(1, viewport.width))
+    const height = box.labelHeight
+    const maxX = Math.max(0, viewport.width - width)
+    const maxY = Math.max(0, viewport.height - height)
+    const candidates: LabelPosition[] = []
+    const push = (x: number, y: number): void => {
+      const point = { x: clamp(x, 0, maxX), y: clamp(y, 0, maxY) }
+      if (!candidates.some((item) => item.x === point.x && item.y === point.y)) {
+        candidates.push(point)
+      }
+    }
+
+    const aboveY = box.top - height - 1
+    const insideY = box.top + 1
+    push(box.left, aboveY)
+    push(box.left, insideY)
+    push(box.left, box.top + box.height + 1)
+    for (let step = 1; step <= 8; step += 1) {
+      push(box.left, insideY + step * (height + 1))
+    }
+    for (let step = 1; step <= 4; step += 1) {
+      push(box.left, aboveY - step * (height + 1))
+    }
+
+    const free =
+      candidates.find((candidate) => {
+        const rect = { left: candidate.x, top: candidate.y, width, height }
+        return !placed.some((other) => rectsOverlap(rect, other, gap))
+      }) ?? candidates[0]!
+
+    placed.push({ left: free.x, top: free.y, width, height })
+    return free
+  })
 }
 
 /** 把原图掩膜位置换算为容器坐标；非法尺寸或视口返回 `null`。 */

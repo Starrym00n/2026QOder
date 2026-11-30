@@ -25,12 +25,12 @@ describe('推理叠加坐标换算', () => {
 
   it('未知类别回退到中性灰而不是复用其他类别颜色', () => {
     expect(classColor(0)).not.toBe(classColor(9))
-    expect(classColor(99)).toBe('#8a8c92')
+    expect(classColor(99)).toBe('#9aa7b8')
   })
 
   it('按掩膜 alpha 合成着色，背景保持全透明', () => {
-    expect(maskTint(0, 0, 0.38)).toBe('rgba(217, 72, 30, 0.000)')
-    expect(maskTint(0, 255, 0.38)).toBe('rgba(217, 72, 30, 0.380)')
-    expect(maskTint(99, 255)).toBe('rgba(138, 140, 146, 1.000)')
+    expect(maskTint(0, 0, 0.38)).toBe('rgba(255, 107, 69, 0.000)')
+    expect(maskTint(0, 255, 0.38)).toBe('rgba(255, 107, 69, 0.380)')
+    expect(maskTint(99, 255)).toBe('rgba(154, 167, 184, 1.000)')
   })
 })

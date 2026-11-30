@@ -3,7 +3,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { InferenceInstance } from '@/api/types'
 import { bboxToDisplay, fitViewport, type Viewport } from '@/lib/geometry'
-import { classColor, maskPlacement, maskTint } from '@/lib/inferenceOverlay'
+import {
+  classColor,
+  layoutBoxLabels,
+  maskPlacement,
+  maskTint,
+  type LabelBoxInput,
+} from '@/lib/inferenceOverlay'
 
 /**
  * 原图与实例叠加层：掩膜按类别着色，框与标签始终绘制在掩膜之上。
@@ -92,27 +98,55 @@ function drawMask(
   context.strokeRect(placement.left, placement.top, placement.width, placement.height)
 }
 
-function drawBox(
+interface BoxDraw {
+  readonly box: { left: number; top: number; width: number; height: number }
+  readonly color: string
+  readonly label: string
+  readonly labelWidth: number
+}
+
+/** 标签统一在框线之后绘制，先由纯函数避让重叠，再逐框描边与贴标签。 */
+function drawBoxes(
   context: CanvasRenderingContext2D,
-  instance: InferenceInstance,
+  instances: readonly InferenceInstance[],
   view: Viewport,
-  color: string,
 ): void {
-  const box = bboxToDisplay(instance.bbox, view, props.imageSize)
-  if (!box) return
-  context.strokeStyle = color
-  context.lineWidth = 1.5
-  context.strokeRect(box.left, box.top, box.width, box.height)
-  const label = `${instance.class_name} ${instance.score.toFixed(2)}`
-  context.font = '11px Consolas, monospace'
-  const labelWidth = context.measureText(label).width + 10
   const labelHeight = 16
-  const labelX = Math.max(0, box.left)
-  const labelY = Math.max(0, box.top - labelHeight)
-  context.fillStyle = 'rgba(22, 23, 25, 0.82)'
-  context.fillRect(labelX, labelY, labelWidth, labelHeight)
-  context.fillStyle = '#f9f8f4'
-  context.fillText(label, labelX + 5, labelY + 11)
+  context.font = '11px Consolas, monospace'
+  const draws: BoxDraw[] = []
+  for (const instance of instances) {
+    const box = bboxToDisplay(instance.bbox, view, props.imageSize)
+    if (!box) continue
+    const label = `${instance.class_name} ${instance.score.toFixed(2)}`
+    draws.push({
+      box,
+      color: classColor(instance.class_id),
+      label,
+      labelWidth: context.measureText(label).width + 12,
+    })
+  }
+
+  for (const draw of draws) {
+    context.strokeStyle = draw.color
+    context.lineWidth = 1.5
+    context.strokeRect(draw.box.left, draw.box.top, draw.box.width, draw.box.height)
+  }
+
+  const inputs: LabelBoxInput[] = draws.map((draw) => ({
+    ...draw.box,
+    labelWidth: draw.labelWidth,
+    labelHeight,
+  }))
+  const positions = layoutBoxLabels(inputs, size.value)
+  draws.forEach((draw, index) => {
+    const position = positions[index]!
+    context.fillStyle = 'rgba(8, 10, 14, 0.86)'
+    context.fillRect(position.x, position.y, draw.labelWidth, labelHeight)
+    context.fillStyle = draw.color
+    context.fillRect(position.x, position.y, 2.5, labelHeight)
+    context.fillStyle = '#f8fafc'
+    context.fillText(draw.label, position.x + 7, position.y + 11)
+  })
 }
 
 /** 清空画布后先绘掩膜、再绘框，保证标签不被半透明色覆盖。 */
@@ -132,9 +166,7 @@ function draw(): void {
     }
   }
   if (props.showBoxes) {
-    for (const instance of props.instances) {
-      drawBox(context, instance, view, classColor(instance.class_id))
-    }
+    drawBoxes(context, props.instances, view)
   }
 }
 
@@ -186,6 +218,13 @@ onBeforeUnmount(() => {
   background:
     linear-gradient(45deg, rgba(22, 23, 25, 0.035) 25%, transparent 25%) 0 0 / 16px 16px,
     linear-gradient(-45deg, rgba(22, 23, 25, 0.035) 25%, transparent 25%) 0 0 / 16px 16px,
+    var(--bg-recessed);
+}
+
+.shell-darkroom .overlay-stage {
+  background:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.025) 25%, transparent 25%) 0 0 / 16px 16px,
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.025) 25%, transparent 25%) 0 0 / 16px 16px,
     var(--bg-recessed);
 }
 
