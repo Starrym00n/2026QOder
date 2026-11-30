@@ -179,7 +179,11 @@ onBeforeUnmount(() => {
 
 <template>
   <figure class="measure">
-    <div ref="stageRef" class="measure-stage">
+    <div
+      ref="stageRef"
+      class="measure-stage"
+      :style="{ aspectRatio: `${imageSize.width} / ${imageSize.height}` }"
+    >
       <img
         class="measure-image"
         :src="imageUrl"
@@ -254,8 +258,9 @@ onBeforeUnmount(() => {
 
 .measure-stage {
   position: relative;
-  height: clamp(190px, 30vh, 260px);
-  min-height: 190px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-xs);
@@ -268,6 +273,11 @@ onBeforeUnmount(() => {
   height: 100%;
   object-fit: contain;
   user-select: none;
+}
+
+.measure-stage > .measure-image {
+  position: absolute;
+  inset: 0;
 }
 
 .measure-overlay {

@@ -337,4 +337,48 @@ function handleFile(event: Event): void {
     grid-template-columns: 1fr;
   }
 }
+
+/* 桌面宽度：情景与关键参数压成一行，把纵向空间让给比例尺与结果 */
+@media (min-width: 1101px) {
+  .scenario {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(180px, 0.8fr);
+    gap: 10px 16px;
+    align-items: start;
+  }
+
+  .scenario-head {
+    grid-column: 1 / -1;
+  }
+
+  .field-grid {
+    grid-column: 3;
+  }
+
+  .angle-field {
+    grid-column: 4;
+    max-width: none;
+  }
+
+  .formula {
+    grid-column: 1 / 3;
+  }
+
+  .scenario-summary {
+    grid-column: 3 / 5;
+  }
+
+  .scenario-hint {
+    grid-column: 1 / 4;
+  }
+
+  .actions {
+    grid-column: 4;
+    justify-content: flex-end;
+  }
+
+  .import-errors {
+    grid-column: 1 / -1;
+  }
+}
 </style>

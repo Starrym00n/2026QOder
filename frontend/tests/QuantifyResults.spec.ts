@@ -126,7 +126,7 @@ describe('量化结果视图', () => {
 
     expect(text).toContain('面积占比（像素）')
     expect(text).toContain('10.00 %')
-    expect(text).toContain('等待比例尺')
+    expect(text).toContain('设置比例尺后显示')
     wrapper.unmount()
   })
 
@@ -151,6 +151,27 @@ describe('量化结果视图', () => {
     expect(text).toContain('当前尺度不足以量测宽度：最小可测宽度 2 px')
     expect(text).toContain('面积（宽度不可测时的补充）')
     expect(text).not.toContain('最大宽度')
+    wrapper.unmount()
+  })
+
+  it('结果按类别卡片展示，不再使用横向滚动表格', () => {
+    const geometry = result([
+      classEntry(5, 'repair', {
+        areaPx: 1000,
+        perimeterPx: 100,
+        bbox: { x: 0, y: 0, width: 40, height: 25 },
+        skeletonLengthPx: 50,
+        longestPathPx: 60,
+        meanWidthPx: 20,
+        maxWidthPx: 25,
+        orientationDeg: 10,
+        widthMeasurable: true,
+      }),
+    ])
+    const wrapper = mountResults(geometry)
+    expect(wrapper.findAll('.result-card')).toHaveLength(1)
+    expect(wrapper.find('.table-wrap').exists()).toBe(false)
+    expect(wrapper.find('.result-table').exists()).toBe(false)
     wrapper.unmount()
   })
 

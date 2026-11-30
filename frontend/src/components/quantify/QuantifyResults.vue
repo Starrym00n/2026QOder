@@ -333,8 +333,7 @@ function exportCsv(): void {
     </dl>
 
     <p class="caveat">
-      物理量为按输入参数推算的估算值，不是实测值。误差区间按边界 ±1 px{{ angleNote }}推算；
-      平均宽 = 面积 / 骨架总长；最大宽为距离变换直径近似，与规范测点宽度不同。
+      误差区间按边界 ±1 px{{ angleNote }}推算；平均宽 = 面积 / 骨架总长；最大宽为距离变换直径近似，与规范测点宽度不同。
     </p>
 
     <div v-if="!hasAnyMask" class="empty" data-test="quantify-empty-mask">
@@ -344,48 +343,45 @@ function exportCsv(): void {
       本图未检出裂缝，长度与宽度估算不适用；面状类的面积估算照常显示。
     </div>
 
-    <div v-if="rows.length" class="table-wrap">
-      <table class="result-table">
-        <thead>
-          <tr>
-            <th scope="col">类别</th>
-            <th scope="col">像素量</th>
-            <th scope="col">物理估算</th>
-            <th scope="col">口径</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in rows" :key="row.key">
-            <td class="class-cell" data-label="类别">
-              <strong>{{ row.name }}</strong>
-              <span class="class-meta">{{ row.count }} 个实例 · {{ row.ruleLabel }}</span>
-            </td>
-            <td class="pixel-cell" data-label="像素量">
-              <span v-for="line in row.pixelLines" :key="line" class="pixel-line mono">
-                {{ line }}
-              </span>
-              <span v-if="row.reason" class="reason">{{ row.reason }}</span>
-            </td>
-            <td class="estimate-cell" data-label="物理估算">
-              <p v-if="row.awaitingScale" class="awaiting">
-                等待比例尺：长度/宽度/面积物理值需要比例尺；下方面积占比为像素口径。
-              </p>
-              <p v-else-if="row.estimates.length === 0 && !row.reason" class="awaiting">
-                该类别不输出物理估算。
-              </p>
-              <div v-for="item in row.estimates" :key="item.label" class="estimate-line">
-                <span class="estimate-label">{{ item.label }}</span>
-                <strong class="mono">
-                  {{ decimal(item.value.nominal, item.digits) }} {{ item.unit }}
-                </strong>
-                <span class="interval mono">{{ intervalText(item) }}</span>
-              </div>
-              <p v-if="row.widthNote" class="width-note">{{ row.widthNote }}</p>
-            </td>
-            <td class="caliber" data-label="口径">{{ row.reason ?? row.caliber }}</td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-if="rows.length" class="result-cards">
+      <article v-for="row in rows" :key="row.key" class="result-card">
+        <header class="card-head">
+          <strong>{{ row.name }}</strong>
+          <span class="class-meta">{{ row.count }} 个实例 · {{ row.ruleLabel }}</span>
+        </header>
+
+        <div class="card-grid">
+          <section class="card-section">
+            <h4>像素量</h4>
+            <span v-for="line in row.pixelLines" :key="line" class="pixel-line mono">
+              {{ line }}
+            </span>
+            <span v-if="row.reason" class="reason">{{ row.reason }}</span>
+          </section>
+
+          <section class="card-section">
+            <h4>物理估算</h4>
+            <p v-if="row.awaitingScale" class="awaiting">设置比例尺后显示。</p>
+            <p v-else-if="row.estimates.length === 0 && !row.reason" class="awaiting">
+              该类别不输出物理估算。
+            </p>
+            <div v-for="item in row.estimates" :key="item.label" class="estimate-line">
+              <span class="estimate-label">{{ item.label }}</span>
+              <strong class="mono">
+                {{ decimal(item.value.nominal, item.digits) }} {{ item.unit }}
+              </strong>
+              <span class="interval mono">{{ intervalText(item) }}</span>
+            </div>
+          </section>
+
+          <section class="card-section caliber-section">
+            <h4>口径</h4>
+            <p class="caliber">{{ row.caliber }}</p>
+          </section>
+        </div>
+
+        <p v-if="row.widthNote" class="width-note">{{ row.widthNote }}</p>
+      </article>
     </div>
 
     <details class="comparison">
@@ -451,6 +447,72 @@ function exportCsv(): void {
   min-height: 28px;
   padding: 0 10px;
   font-size: 11px;
+}
+
+/* 每个类别一张卡片：桌面并排三区，窄屏纵向堆叠，不产生横向滚动 */
+.result-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  background: var(--bg-surface);
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.card-head strong {
+  font-size: 12.5px;
+  color: var(--ink-primary);
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 10px 14px;
+}
+
+.card-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.card-section h4 {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.card-section .pixel-line {
+  white-space: normal;
+}
+
+.card-section .caliber {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .summary {

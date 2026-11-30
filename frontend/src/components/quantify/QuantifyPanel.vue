@@ -222,7 +222,7 @@ watch([roi, roiEnabled], requestGeometry)
 
     <div class="panel-body">
       <p class="estimate-banner" role="note">
-        所有物理量均为按输入参数推算的<strong>估算值，不是实测值</strong>。演示样例真实尺度未知，默认使用参照物比例尺，请先输入真实长度。
+        所有物理量均为按输入参数推算的<strong>估算值，不是实测值</strong>。
       </p>
 
       <div v-if="!result" class="empty-note" data-test="quantify-no-result">
@@ -230,7 +230,7 @@ watch([roi, roiEnabled], requestGeometry)
       </div>
 
       <div v-else class="quantify-layout">
-        <div class="controls">
+        <div class="scenario-row">
           <ScenarioForm
             :state="state"
             :field-errors="fieldErrors"
@@ -242,7 +242,9 @@ watch([roi, roiEnabled], requestGeometry)
             @import-file="handleImport"
             @export="handleExport"
           />
+        </div>
 
+        <div class="measure-col">
           <section v-if="state.scenario === 'scale'" class="measure-block">
             <div class="block-head">
               <h3>图上线段比例尺</h3>
@@ -259,9 +261,9 @@ watch([roi, roiEnabled], requestGeometry)
               label="比例尺线段"
               @update:line="updateScaleLine"
             />
-            <p v-else class="hint">当前没有原图预览，无法拖线；可直接在左侧填写像素长度。</p>
+            <p v-else class="hint">当前没有原图预览，无法拖线；可直接在上方填写像素长度。</p>
             <p class="hint">
-              拖线会写入像素长度；手动修改像素长度会清除线段。真实长度在左侧“参照物真实长度”中填写。
+              拖线会写入像素长度；手动修改像素长度会清除线段。真实长度在上方“参照物真实长度”中填写。
             </p>
           </section>
 
@@ -379,16 +381,30 @@ watch([roi, roiEnabled], requestGeometry)
 
 .quantify-layout {
   display: grid;
-  grid-template-columns: minmax(300px, 0.82fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-areas:
+    'scenario scenario'
+    'measure output';
   gap: 16px;
   align-items: start;
 }
 
-.controls {
+.scenario-row {
+  grid-area: scenario;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.measure-col {
+  grid-area: measure;
   display: flex;
   flex-direction: column;
   gap: 13px;
   min-width: 0;
+}
+
+.output {
+  grid-area: output;
 }
 
 .measure-block,
@@ -396,6 +412,13 @@ watch([roi, roiEnabled], requestGeometry)
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.measure-block {
+  padding-top: 0;
+}
+
+.roi-block {
   padding-top: 11px;
   border-top: 1px solid var(--hairline);
 }
@@ -547,6 +570,10 @@ watch([roi, roiEnabled], requestGeometry)
 @media (max-width: 1100px) {
   .quantify-layout {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      'scenario'
+      'measure'
+      'output';
   }
 }
 
