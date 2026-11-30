@@ -351,8 +351,8 @@ const fixed = (value: number): string => value.toFixed(2)
 }
 
 .caveat-box li {
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.6;
   color: var(--ink-primary);
 }
 
