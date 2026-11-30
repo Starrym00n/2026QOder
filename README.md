@@ -4,7 +4,6 @@
 
 ## 来源说明
 
-以下内容由 ICT 项目（`LanHua01/HuaWei_ICT`，提交 `fa3973b`，2026-11-27）导出，属于**参赛前已有基础**，并非本次比赛期间新做：
 
 - `src/`：推理契约、适配器与 FastAPI 后端
 - `frontend/`：Vue 3 + TypeScript 前端
